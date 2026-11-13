@@ -9,7 +9,7 @@ import multer from "multer";
 import { enTransaccion, pool } from "../db/index.js";
 import { sqlCarreraVisible } from "../lib/alumnos.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
-import { archivarEvaluaciones } from "../lib/dictamen.js";
+import { archivarEvaluaciones, guardarVersionInicial } from "../lib/dictamen.js";
 import { sqlIntegrantes, validarReingreso } from "../lib/equipo.js";
 import { ROLES_STAFF, tieneRol } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
@@ -24,7 +24,8 @@ router.use(autenticar, exigeCambioResuelto);
 
 const ROLES_CONSULTA = ["admin_sistema", ...ROLES_STAFF];
 const ROLES_RESUELVEN = ["catt_ejecutivo", "catt_auxiliar"];
-// Con dictamen "aprobado" el título ya no se puede cambiar (Art. 44).
+// Con dictamen "aprobado" el título ya no se puede cambiar (Art. 44); con
+// "baja" (HU-23) el protocolo terminó y tampoco.
 const ESTADOS_CAMBIABLES = ["registrado", "en_evaluacion", "no_aprobado"];
 const ESTADOS_SOLICITUD = ["pendiente", "aprobada", "rechazada"];
 const DECISIONES = ["aprobada", "rechazada"];
@@ -394,7 +395,7 @@ router.patch(
 
     const resultado = await enTransaccion(async (client) => {
       const { rows: sol } = await client.query(
-        `SELECT protocolo_id, estado, titulo_propuesto
+        `SELECT protocolo_id, estado, titulo_propuesto, solicitante_id
            FROM solicitudes_cambio_titulo WHERE id = $1 FOR UPDATE`,
         [id],
       );
@@ -415,7 +416,7 @@ router.patch(
       let detalle = { protocolo_id: s.protocolo_id };
       if (decision === "aprobada") {
         const { rows: prot } = await client.query(
-          "SELECT titulo, estado FROM protocolos WHERE id = $1 FOR UPDATE",
+          "SELECT titulo, resumen, estado, ronda FROM protocolos WHERE id = $1 FOR UPDATE",
           [s.protocolo_id],
         );
         const p = prot[0];
@@ -444,17 +445,32 @@ router.patch(
           await archivarEvaluaciones(client, s.protocolo_id, { modo: "todas", titulo: p.titulo, solicitudId: id })
         ).length;
         const estadoNuevo = p.estado === "no_aprobado" ? "en_evaluacion" : p.estado;
-        await client.query("UPDATE protocolos SET titulo = $1, estado = $2 WHERE id = $3", [
+        // HU-23: sobre uno no aprobado, la aprobación cuenta como la corrección y
+        // reenvío: pasa a la ronda 2 (la última; otro "no aprobado" es baja).
+        // Se guardan las versiones; la de la ronda 2 no lleva archivo porque el
+        // documento corregido se consulta desde esta solicitud.
+        const rondaNueva = p.estado === "no_aprobado" ? 2 : p.ronda;
+        if (rondaNueva !== p.ronda) await guardarVersionInicial(client, s.protocolo_id);
+        await client.query("UPDATE protocolos SET titulo = $1, estado = $2, ronda = $3 WHERE id = $4", [
           s.titulo_propuesto,
           estadoNuevo,
+          rondaNueva,
           s.protocolo_id,
         ]);
+        if (rondaNueva !== p.ronda) {
+          await client.query(
+            `INSERT INTO protocolo_versiones (protocolo_id, ronda, titulo, resumen, archivo, enviado_por)
+             VALUES ($1, $2, $3, $4, NULL, $5)`,
+            [s.protocolo_id, rondaNueva, s.titulo_propuesto, p.resumen, s.solicitante_id],
+          );
+        }
         detalle = {
           ...detalle,
           titulo_anterior: p.titulo,
           titulo_nuevo: s.titulo_propuesto,
           estado_anterior: p.estado,
           estado_nuevo: estadoNuevo,
+          ronda: rondaNueva,
           evaluaciones_archivadas: archivadas,
         };
       }

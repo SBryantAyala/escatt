@@ -8,6 +8,9 @@ import { sqlCarreraVisible } from "./alumnos.js";
 // confirma el valor: es el único lugar que hay que cambiar.
 export const MAX_INTEGRANTES = 4;
 
+// "no_aprobado" y "baja" (HU-23) no son vigentes: el equipo puede registrar
+// otro. Uno "no_aprobado" puede volver a evaluación (reenvío o cambio de
+// título aprobado); "baja" es terminal.
 export const ESTADOS_VIGENTES = ["registrado", "en_evaluacion", "aprobado"];
 
 export const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

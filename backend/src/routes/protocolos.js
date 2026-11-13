@@ -8,7 +8,7 @@ import multer from "multer";
 
 import { enTransaccion, pool } from "../db/index.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
-import { aplicarDictamen, archivarEvaluaciones } from "../lib/dictamen.js";
+import { aplicarDictamen, archivarEvaluaciones, guardarVersionInicial } from "../lib/dictamen.js";
 import { sqlCarreraVisible } from "../lib/alumnos.js";
 import {
   ESTADOS_VIGENTES,
@@ -20,6 +20,7 @@ import {
   protocoloVigenteDe,
   sqlIntegrantes,
   validarEquipo,
+  validarReingreso,
 } from "../lib/equipo.js";
 import { ROLES_STAFF, tieneRol } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
@@ -30,6 +31,7 @@ import { registrarBitacora } from "../lib/usuarios.js";
 //   HU-19  el Secretario Ejecutivo lo turna a una Academia (PATCH /:id/academia)
 //   HU-20  el Presidente de esa Academia asigna 3 sinodales (PUT /:id/sinodales)
 //   HU-21  cada sinodal entrega su evaluación (GET /por-evaluar, POST /:id/evaluacion)
+//   HU-23  el responsable corrige y reenvía uno no aprobado (POST /:id/reenvio)
 //   HU-25  el director consulta los protocolos que dirige (GET /dirigidos)
 // El contrato completo (formas de request/response) está en docs/api-protocolos.md.
 const router = Router();
@@ -40,8 +42,9 @@ router.use(autenticar, exigeCambioResuelto);
 const ROLES_CONSULTA = ["admin_sistema", ...ROLES_STAFF];
 
 // Un alumno con un protocolo vigente (ESTADOS_VIGENTES, de lib/equipo.js) no
-// puede registrar otro ni sumarse a uno. Uno "no_aprobado" se corrige y
-// reenvía (HU-23).
+// puede registrar otro ni sumarse a uno. Uno "no_aprobado" en la ronda 1 se
+// corrige y reenvía una sola vez (HU-23, POST /:id/reenvio): vuelve a
+// evaluación en la ronda 2 y, si sale otra vez no aprobado, causa "baja".
 
 const SINODALES_POR_PROTOCOLO = 3;
 const MAX_DIRECTORES = 2;
@@ -640,6 +643,117 @@ router.delete(
     });
     if (resultado) return res.status(resultado.status).json({ error: resultado.error });
     res.status(204).end();
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// HU-23: corregir y reenviar un protocolo no aprobado
+// ---------------------------------------------------------------------------
+
+// POST /api/protocolos/:id/reenvio (multipart: resumen?, archivo?) -> el
+// responsable reenvía su protocolo no aprobado con el resumen corregido y/o
+// el documento corregido (mismo formato y tamaño que el visto bueno). Al
+// menos uno de los dos. El título no se cambia aquí: va por la solicitud de
+// cambio de título (formato firmado y aprobación de la CATT).
+//
+// Solo una vez (ronda 1 -> 2). Vuelve a "en_evaluacion" con los mismos
+// sinodales: se archivan y reinician solo las evaluaciones "no_aprobado"; quien
+// aprobó conserva su aprobación y quien no había evaluado sigue pendiente.
+//
+// Pendiente (HU-27): el plazo para reenviar sale del Calendario de
+// Actividades de la CATT, que todavía no existe. Cuando exista, se valida aquí.
+router.post(
+  "/:id/reenvio",
+  requiereRol("alumno"),
+  upload.single("archivo"),
+  ruta(async (req, res) => {
+    const rechazar = (status, error) => {
+      if (req.file) borrarArchivo(req.file.filename);
+      return res.status(status).json({ error });
+    };
+
+    const id = idDeParams(req);
+    if (!id) return rechazar(400, "El id debe ser un número entero positivo");
+    if (req.body?.titulo !== undefined) {
+      return rechazar(
+        400,
+        "El título no se cambia al reenviar: para cambiarlo haz una solicitud de cambio de título",
+      );
+    }
+    const resumen = texto(req.body?.resumen);
+    if (resumen.length > MAX_RESUMEN) {
+      return rechazar(400, `El resumen/objetivo no puede pasar de ${MAX_RESUMEN} caracteres`);
+    }
+    if (!resumen && !req.file) {
+      return rechazar(400, "Corrige el resumen o adjunta el protocolo corregido para reenviarlo");
+    }
+
+    let resultado;
+    try {
+      resultado = await enTransaccion(async (client) => {
+        const { rows: prot } = await client.query(
+          "SELECT alumno_id, titulo, resumen, estado, ronda FROM protocolos WHERE id = $1 FOR UPDATE",
+          [id],
+        );
+        const p = prot[0];
+        if (!p) return { status: 404, error: "No existe ese protocolo" };
+        if (p.alumno_id !== req.usuario.id) {
+          return { status: 403, error: "Solo el responsable del equipo puede corregir y reenviar el protocolo" };
+        }
+        if (p.estado !== "no_aprobado") {
+          return { status: 409, error: "Solo se puede reenviar un protocolo con dictamen no aprobado" };
+        }
+        if (p.ronda !== 1) {
+          return { status: 409, error: "Este protocolo ya se corrigió y reenvió una vez; no se puede reenviar otra vez" };
+        }
+        if (!req.file && resumen === p.resumen) {
+          return { status: 400, error: "El resumen es igual al actual; corrígelo o adjunta el protocolo corregido" };
+        }
+        // Una solicitud de cambio de título pendiente, al aprobarse, reiniciaría
+        // todas las evaluaciones (también las que el reenvío conserva).
+        const { rows: pendiente } = await client.query(
+          "SELECT 1 FROM solicitudes_cambio_titulo WHERE protocolo_id = $1 AND estado = 'pendiente'",
+          [id],
+        );
+        if (pendiente[0]) {
+          return {
+            status: 409,
+            error: "Tienes una solicitud de cambio de título pendiente; espera a que la CATT la resuelva para reenviar",
+          };
+        }
+        // Vuelve a evaluación: el equipo debe cumplir lo mismo que al
+        // registrarse (mismo criterio y mensaje que el cambio de título).
+        if (await validarReingreso(client, id, { bloquear: true })) {
+          return {
+            status: 409,
+            error:
+              "Tu protocolo no puede volver a evaluación: todo el equipo debe tener la cuenta activa, la elegibilidad del periodo y ningún otro protocolo vigente",
+          };
+        }
+
+        await guardarVersionInicial(client, id);
+        const resumenNuevo = resumen || p.resumen;
+        await client.query("UPDATE protocolos SET resumen = $1 WHERE id = $2", [resumenNuevo, id]);
+        const reiniciados = await archivarEvaluaciones(client, id, { modo: "no_aprobado", titulo: p.titulo });
+        await client.query(
+          `INSERT INTO protocolo_versiones (protocolo_id, ronda, titulo, resumen, archivo, enviado_por)
+           VALUES ($1, 2, $2, $3, $4, $5)`,
+          [id, p.titulo, resumenNuevo, req.file?.filename ?? null, req.usuario.id],
+        );
+        await client.query("UPDATE protocolos SET ronda = 2, estado = 'en_evaluacion' WHERE id = $1", [id]);
+        await registrarBitacora(client, req.usuario.id, "reenviar_protocolo", "protocolos", id, {
+          ronda: 2,
+          sinodales_reiniciados: reiniciados,
+        });
+        return null;
+      });
+    } catch (err) {
+      if (req.file) borrarArchivo(req.file.filename);
+      throw err;
+    }
+    if (resultado) return rechazar(resultado.status, resultado.error);
+
+    res.json(serializarFicha(await obtenerFila(id)));
   }),
 );
 
