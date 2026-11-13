@@ -823,7 +823,7 @@ router.post(
         if (pendiente[0]) {
           return {
             status: 409,
-            error: "Tienes una solicitud de cambio de título pendiente; espera a que la CATT la resuelva para reenviar",
+            error: "Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar",
           };
         }
         // Vuelve a evaluación: el equipo debe cumplir lo mismo que al

@@ -274,7 +274,7 @@ borra el archivo subido.
 | `400` | Trae `titulo` (el título se cambia con la solicitud de cambio de título); no trae ni `resumen` ni `archivo`; el resumen es igual al actual y no hay archivo; el resumen pasa de 5000; formato o tamaño de archivo inválido. |
 | `403` | No es el responsable (un compañero del equipo u otro alumno). |
 | `404` | No existe el protocolo. |
-| `409` | El estado no es `no_aprobado`; ya está en la ronda 2; hay una solicitud de cambio de título pendiente; o algún integrante tiene la cuenta revocada, perdió la elegibilidad del periodo o tiene otro protocolo vigente (mismo criterio y mensaje que el cambio de título). |
+| `409` | El estado no es `no_aprobado`; ya está en la ronda 2; hay una solicitud de cambio de título pendiente («Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar»: al aprobarse reiniciaría todas las evaluaciones, también las que el reenvío conserva; la pantalla lo muestra en lugar del formulario); o algún integrante tiene la cuenta revocada, perdió la elegibilidad del periodo o tiene otro protocolo vigente (mismo criterio y mensaje que el cambio de título). |
 
 ### Versiones y observaciones anteriores
 Las fichas de `/mio`, `/dirigidos`, `GET /api/protocolos`, `GET /api/protocolos/:id`

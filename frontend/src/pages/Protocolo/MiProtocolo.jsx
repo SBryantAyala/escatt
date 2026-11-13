@@ -55,6 +55,10 @@ const SEGUNDA_EVALUACION = {
 };
 
 const MAX_RESUMEN = 5000;
+// Mismo texto que el 409 del backend: si hay una solicitud de cambio de título
+// pendiente, al aprobarse reiniciaría todas las evaluaciones.
+const AVISO_TITULO_PENDIENTE =
+  "Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar.";
 const TAMANO_MAXIMO = 10 * 1024 * 1024;
 
 // HU-23: el responsable corrige el resumen y/o sube el protocolo corregido y
@@ -175,14 +179,18 @@ const DICTAMEN = {
 export default function MiProtocolo({ actor, onSalir, onReenviado }) {
   const aviso = useAviso();
   const [protocolos, setProtocolos] = useState(null);
+  const [solicitudesTitulo, setSolicitudesTitulo] = useState([]);
   const [errorCarga, setErrorCarga] = useState(null);
   const [confirmarSalir, setConfirmarSalir] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
 
   const cargar = useCallback(() => {
     setErrorCarga(null);
-    api("/api/protocolos/mio")
-      .then((data) => setProtocolos(Array.isArray(data) ? data : []))
+    Promise.all([api("/api/protocolos/mio"), api("/api/cambios-titulo/mias")])
+      .then(([data, mias]) => {
+        setProtocolos(Array.isArray(data) ? data : []);
+        setSolicitudesTitulo(Array.isArray(mias) ? mias : []);
+      })
       .catch((e) => setErrorCarga(e.message));
   }, []);
 
@@ -211,6 +219,7 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
   // HU-23: uno no aprobado en la ronda 1 se puede corregir y reenviar una vez.
   const corregible = actual.estado === "no_aprobado" && actual.ronda === 1;
   const rechazos = actual.observaciones.filter((o) => o.dictamen === "no_aprobado");
+  const tituloPendiente = solicitudesTitulo.some((s) => s.estado === "pendiente" && s.protocolo?.id === actual.id);
   const evaluaron = actual.sinodales.filter((s) => s.evaluo).length;
   const equipo = integrantesDe(actual);
   const responsable = actual.alumno;
@@ -338,7 +347,11 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
               </ul>
             </div>
           )}
-          {soyResponsable ? (
+          {soyResponsable && tituloPendiente ? (
+            <p className="mt-3 rounded-xl bg-white p-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
+              {AVISO_TITULO_PENDIENTE}
+            </p>
+          ) : soyResponsable ? (
             <FormularioReenvio
               protocolo={actual}
               onReenviado={() => (onReenviado ? onReenviado() : cargar())}
