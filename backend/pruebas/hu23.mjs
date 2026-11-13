@@ -305,7 +305,11 @@ if (SEC.includes("E")) {
   verificar("solicita el cambio de título (201)", s.status === 201, JSON.stringify(s.datos));
   if (s.status === 201) solicitudesCreadas.push(s.datos.id);
   r = await llamar("POST", `/protocolos/${P4}/reenvio`, tDiego, formulario({ resumen: "Resumen corregido" }));
-  verificar("con una solicitud de título pendiente no se reenvía (409)", r.status === 409 && /pendiente/.test(r.datos.error ?? ""), JSON.stringify(r.datos));
+  verificar(
+    "con una solicitud de título pendiente no se reenvía (409) y lo explica",
+    r.status === 409 && r.datos.error === "Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar",
+    JSON.stringify(r.datos),
+  );
   aprobacion = await llamar("PATCH", `/cambios-titulo/${s.datos.id}`, tEjec, { decision: "aprobada" });
   verificar("aprueba el cambio sobre el no aprobado (200)", aprobacion.status === 200, JSON.stringify(aprobacion.datos));
   p = await protocolo(P4);
