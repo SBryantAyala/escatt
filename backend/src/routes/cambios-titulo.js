@@ -85,7 +85,7 @@ const SELECT_SOLICITUD = `
   SELECT s.id, s.protocolo_id, s.estado, s.titulo_anterior, s.titulo_propuesto, s.motivo,
          s.creado_en, s.resuelta_en, s.observaciones_resolucion, s.solicitante_id,
          (s.protocolo_archivo IS NOT NULL) AS tiene_protocolo,
-         p.titulo AS protocolo_titulo, p.estado AS protocolo_estado,
+         p.titulo AS protocolo_titulo, p.estado AS protocolo_estado, p.ronda AS protocolo_ronda,
          a.boleta, ${sqlCarreraVisible("a")} AS carrera,
          concat_ws(' ', au.nombre, au.apellido_paterno, au.apellido_materno) AS alumno_nombre,
          concat_ws(' ', ru.nombre, ru.apellido_paterno, ru.apellido_materno) AS resuelta_por_nombre,
@@ -109,7 +109,7 @@ function serializar(r, evaluaciones) {
     resuelta_en: r.resuelta_en,
     resuelta_por: r.resuelta_por_nombre || null,
     observaciones_resolucion: r.observaciones_resolucion,
-    protocolo: { id: r.protocolo_id, titulo: r.protocolo_titulo, estado: r.protocolo_estado },
+    protocolo: { id: r.protocolo_id, titulo: r.protocolo_titulo, estado: r.protocolo_estado, ronda: r.protocolo_ronda },
     alumno: { id: r.solicitante_id, nombre: r.alumno_nombre, boleta: r.boleta, carrera: r.carrera },
     integrantes: r.integrantes ?? [],
   };
