@@ -115,7 +115,7 @@ const SQL_DIRECTORES = `(SELECT json_agg(
     WHERE d.protocolo_id = p.id)`;
 
 const SELECT_FICHA = `
-  SELECT p.id, p.titulo, p.resumen, p.periodo, p.estado, p.creado_en,
+  SELECT p.id, p.titulo, p.resumen, p.periodo, p.estado, p.ronda, p.creado_en,
          (p.visto_bueno_archivo IS NOT NULL) AS tiene_visto_bueno,
          p.academia_asignada_en,
          p.alumno_id, a.boleta, ${sqlCarreraVisible("a")} AS carrera,
@@ -153,6 +153,7 @@ function serializarFicha(r) {
     resumen: r.resumen,
     periodo: r.periodo,
     estado: r.estado,
+    ronda: r.ronda,
     creado_en: r.creado_en,
     tiene_visto_bueno: r.tiene_visto_bueno,
     // id de la solicitud de cambio de título con el protocolo corregido
@@ -177,6 +178,72 @@ function serializarFicha(r) {
 async function obtenerFila(id, client = pool) {
   const { rows } = await client.query(`${SELECT_FICHA} WHERE p.id = $1`, [id]);
   return rows[0] ?? null;
+}
+
+// HU-23: versiones de cada ronda y observaciones archivadas de rondas
+// anteriores, por protocolo. Las archivadas de la ronda en curso (p. ej. de
+// un sinodal sustituido en la ronda 2) se ocultan mientras no hay dictamen,
+// igual que las evaluaciones vigentes.
+async function versionesYAnteriores(client, protocolos) {
+  const versiones = new Map();
+  const anteriores = new Map();
+  const ids = protocolos.map((p) => p.id);
+  if (ids.length === 0) return { versiones, anteriores };
+
+  const { rows: vers } = await client.query(
+    `SELECT protocolo_id, ronda, titulo, resumen, (archivo IS NOT NULL) AS tiene_archivo, enviado_en
+       FROM protocolo_versiones WHERE protocolo_id = ANY($1)
+      ORDER BY protocolo_id, ronda`,
+    [ids],
+  );
+  for (const v of vers) {
+    if (!versiones.has(v.protocolo_id)) versiones.set(v.protocolo_id, []);
+    versiones.get(v.protocolo_id).push({
+      ronda: v.ronda,
+      titulo: v.titulo,
+      resumen: v.resumen,
+      tiene_archivo: v.tiene_archivo,
+      enviado_en: v.enviado_en,
+    });
+  }
+
+  const { rows: hist } = await client.query(
+    `SELECT h.protocolo_id, h.ronda, h.dictamen, h.observaciones, h.evaluado_en,
+            concat_ws(' ', u.nombre, u.apellido_paterno, u.apellido_materno) AS sinodal
+       FROM protocolo_evaluaciones_historial h
+       JOIN protocolos p ON p.id = h.protocolo_id
+       JOIN usuarios u   ON u.id = h.docente_id
+      WHERE h.protocolo_id = ANY($1)
+        AND NOT (p.estado IN ('registrado', 'en_evaluacion') AND h.ronda = p.ronda)
+      ORDER BY h.protocolo_id, h.ronda, h.evaluado_en, h.id`,
+    [ids],
+  );
+  for (const h of hist) {
+    if (!anteriores.has(h.protocolo_id)) anteriores.set(h.protocolo_id, []);
+    anteriores.get(h.protocolo_id).push({
+      sinodal: h.sinodal,
+      dictamen: h.dictamen,
+      observaciones: h.observaciones,
+      evaluado_en: h.evaluado_en,
+      ronda: h.ronda,
+    });
+  }
+  return { versiones, anteriores };
+}
+
+// Agrega versiones y observaciones_anteriores a fichas ya serializadas.
+async function conHistorial(fichas, client = pool) {
+  const { versiones, anteriores } = await versionesYAnteriores(client, fichas);
+  return fichas.map((f) => ({
+    ...f,
+    versiones: versiones.get(f.id) ?? [],
+    observaciones_anteriores: anteriores.get(f.id) ?? [],
+  }));
+}
+
+async function fichaCompleta(id) {
+  const [ficha] = await conHistorial([serializarFicha(await obtenerFila(id))]);
+  return ficha;
 }
 
 // ¿Quién puede ver un protocolo? Personal CATT/admin, los alumnos del equipo, sus
@@ -209,7 +276,7 @@ async function observacionesPorProtocolo(client, protocoloIds) {
        JOIN protocolos p ON p.id = s.protocolo_id
        JOIN usuarios u ON u.id = s.docente_id
       WHERE s.protocolo_id = ANY($1)
-        AND p.estado IN ('aprobado', 'no_aprobado')
+        AND p.estado IN ('aprobado', 'no_aprobado', 'baja')
         AND s.dictamen IS NOT NULL
         AND nullif(btrim(s.observaciones), '') IS NOT NULL
       ORDER BY s.evaluado_en, s.docente_id`,
@@ -241,7 +308,7 @@ router.get(
     }
 
     const { rows } = await pool.query(
-      `SELECT p.id, p.titulo, p.estado, p.creado_en,
+      `SELECT p.id, p.titulo, p.estado, p.ronda, p.creado_en,
               a.boleta, ${sqlCarreraVisible("a")} AS carrera,
               u.nombre, u.apellido_paterno, u.apellido_materno,
               ${SQL_DIRECTORES} AS directores,
@@ -261,20 +328,23 @@ router.get(
     );
 
     res.json(
-      rows.map((r) => ({
-        id: r.id,
-        titulo: r.titulo,
-        estado: r.estado,
-        creado_en: r.creado_en,
-        alumno: {
-          nombre: [r.nombre, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(" "),
-          boleta: r.boleta,
-          carrera: r.carrera,
-        },
-        integrantes: r.integrantes ?? [],
-        directores: r.directores ?? [],
-        observaciones: observaciones.get(r.id) ?? [],
-      })),
+      await conHistorial(
+        rows.map((r) => ({
+          id: r.id,
+          titulo: r.titulo,
+          estado: r.estado,
+          ronda: r.ronda,
+          creado_en: r.creado_en,
+          alumno: {
+            nombre: [r.nombre, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(" "),
+            boleta: r.boleta,
+            carrera: r.carrera,
+          },
+          integrantes: r.integrantes ?? [],
+          directores: r.directores ?? [],
+          observaciones: observaciones.get(r.id) ?? [],
+        })),
+      ),
     );
   }),
 );
@@ -288,6 +358,36 @@ const MAX_OBSERVACIONES = 5000;
 
 async function alRegistrarEvaluacion(client, protocoloId) {
   await aplicarDictamen(client, protocoloId);
+}
+
+// Para el sinodal (HU-23): las versiones del protocolo y, en la ronda 2, SU
+// evaluación de la ronda anterior que se archivó al reenviar (null si su
+// aprobación se conservó o si no había evaluado). No incluye las de los otros
+// sinodales.
+async function paraSinodal(fichas, docenteId, client = pool) {
+  const { versiones } = await versionesYAnteriores(client, fichas);
+  const ids = fichas.map((f) => f.id);
+  const { rows } = ids.length
+    ? await client.query(
+        `SELECT DISTINCT ON (h.protocolo_id) h.protocolo_id, h.dictamen, h.observaciones, h.evaluado_en, h.ronda
+           FROM protocolo_evaluaciones_historial h
+           JOIN protocolos p ON p.id = h.protocolo_id
+          WHERE h.docente_id = $1 AND h.protocolo_id = ANY($2) AND h.ronda < p.ronda
+          ORDER BY h.protocolo_id, h.archivada_en DESC, h.id DESC`,
+        [docenteId, ids],
+      )
+    : { rows: [] };
+  const anterior = new Map(rows.map((r) => [r.protocolo_id, r]));
+  return fichas.map((f) => {
+    const a = anterior.get(f.id);
+    return {
+      ...f,
+      versiones: versiones.get(f.id) ?? [],
+      mi_evaluacion_anterior: a
+        ? { dictamen: a.dictamen, observaciones: a.observaciones, evaluado_en: a.evaluado_en, ronda: a.ronda }
+        : null,
+    };
+  });
 }
 
 // GET /api/protocolos/por-evaluar -> protocolos donde la persona es sinodal,
@@ -314,15 +414,18 @@ router.get(
     );
     const porProtocolo = new Map(propias.map((e) => [e.protocolo_id, e]));
     res.json(
-      rows.map((r) => {
-        const e = porProtocolo.get(r.id);
-        return {
-          ...serializarFicha(r),
-          mi_evaluacion: e?.dictamen
-            ? { dictamen: e.dictamen, observaciones: e.observaciones, evaluado_en: e.evaluado_en }
-            : null,
-        };
-      }),
+      await paraSinodal(
+        rows.map((r) => {
+          const e = porProtocolo.get(r.id);
+          return {
+            ...serializarFicha(r),
+            mi_evaluacion: e?.dictamen
+              ? { dictamen: e.dictamen, observaciones: e.observaciones, evaluado_en: e.evaluado_en }
+              : null,
+          };
+        }),
+        req.usuario.id,
+      ),
     );
   }),
 );
@@ -378,7 +481,7 @@ router.post(
     });
     if (resultado) return res.status(resultado.status).json({ error: resultado.error });
 
-    const ficha = serializarFicha(await obtenerFila(id));
+    const [ficha] = await paraSinodal([serializarFicha(await obtenerFila(id))], req.usuario.id);
     const { rows } = await pool.query(
       "SELECT dictamen, observaciones, evaluado_en FROM protocolo_sinodales WHERE protocolo_id = $1 AND docente_id = $2",
       [id, req.usuario.id],
@@ -407,7 +510,9 @@ router.get(
       pool,
       rows.map((r) => r.id),
     );
-    res.json(rows.map((r) => ({ ...serializarFicha(r), observaciones: observaciones.get(r.id) ?? [] })));
+    res.json(
+      await conHistorial(rows.map((r) => ({ ...serializarFicha(r), observaciones: observaciones.get(r.id) ?? [] }))),
+    );
   }),
 );
 
@@ -602,7 +707,7 @@ router.post(
       throw err;
     }
 
-    res.status(201).json(serializarFicha(await obtenerFila(id)));
+    res.status(201).json(await fichaCompleta(id));
   }),
 );
 
@@ -753,7 +858,7 @@ router.post(
     }
     if (resultado) return rechazar(resultado.status, resultado.error);
 
-    res.json(serializarFicha(await obtenerFila(id)));
+    res.json(await fichaCompleta(id));
   }),
 );
 
@@ -798,7 +903,7 @@ router.get(
 
     const estado = texto(req.query.estado);
     if (estado) {
-      const validos = ["registrado", "en_evaluacion", "aprobado", "no_aprobado"];
+      const validos = ["registrado", "en_evaluacion", "aprobado", "no_aprobado", "baja"];
       if (!validos.includes(estado)) {
         return res.status(400).json({ error: `estado inválido: usa ${validos.join(", ")}` });
       }
@@ -808,7 +913,7 @@ router.get(
 
     const where = condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "";
     const { rows } = await pool.query(`${SELECT_FICHA} ${where} ORDER BY p.creado_en ASC, p.id ASC`, valores);
-    res.json(rows.map(serializarFicha));
+    res.json(await conHistorial(rows.map(serializarFicha)));
   }),
 );
 
@@ -823,7 +928,7 @@ router.get(
     if (!puedeVerProtocolo(req.usuario, fila)) {
       return res.status(403).json({ error: "No tienes permiso para ver este protocolo" });
     }
-    res.json(serializarFicha(fila));
+    res.json((await conHistorial([serializarFicha(fila)]))[0]);
   }),
 );
 
@@ -842,6 +947,32 @@ router.get(
     const archivo = rows[0]?.visto_bueno_archivo;
     if (!archivo) return res.status(404).json({ error: "Este protocolo no tiene constancia de visto bueno" });
     res.download(path.join(DIR_VISTOS_BUENOS, archivo), `visto-bueno-protocolo-${id}${path.extname(archivo)}`);
+  }),
+);
+
+// GET /api/protocolos/:id/versiones/:ronda/archivo -> descarga protegida del
+// protocolo corregido que se envió en esa ronda (HU-23). Mismos permisos que
+// ver el protocolo; 404 si esa versión no existe o no trae archivo.
+router.get(
+  "/:id/versiones/:ronda/archivo",
+  ruta(async (req, res) => {
+    const id = idDeParams(req);
+    const ronda = Number(req.params.ronda);
+    if (!id || !Number.isInteger(ronda) || ronda < 1) {
+      return res.status(400).json({ error: "El id y la ronda deben ser números enteros positivos" });
+    }
+    const fila = await obtenerFila(id);
+    if (!fila) return res.status(404).json({ error: "No existe ese protocolo" });
+    if (!puedeVerProtocolo(req.usuario, fila)) {
+      return res.status(403).json({ error: "No tienes permiso para ver este protocolo" });
+    }
+    const { rows } = await pool.query(
+      "SELECT archivo FROM protocolo_versiones WHERE protocolo_id = $1 AND ronda = $2",
+      [id, ronda],
+    );
+    const archivo = rows[0]?.archivo;
+    if (!archivo) return res.status(404).json({ error: "Esa versión del protocolo no tiene documento" });
+    res.download(path.join(DIR_VISTOS_BUENOS, archivo), `protocolo-${id}-ronda-${ronda}${path.extname(archivo)}`);
   }),
 );
 
@@ -893,7 +1024,7 @@ router.patch(
     });
     if (resultado) return res.status(resultado.status).json({ error: resultado.error });
 
-    res.json(serializarFicha(await obtenerFila(id)));
+    res.json(await fichaCompleta(id));
   }),
 );
 
@@ -1002,7 +1133,7 @@ router.put(
     });
     if (resultado) return res.status(resultado.status).json({ error: resultado.error });
 
-    res.json(serializarFicha(await obtenerFila(id)));
+    res.json(await fichaCompleta(id));
   }),
 );
 
