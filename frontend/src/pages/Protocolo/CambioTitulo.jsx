@@ -79,9 +79,9 @@ export default function CambioTitulo({ actor }) {
   // alumno; solo cuenta la de su protocolo actual.
   const pendiente = solicitudes.find((s) => s.estado === "pendiente" && s.protocolo.id === protocolo.id);
   const soyResponsable = protocolo.alumno.id === actor?.id;
-  const puedeSolicitar = protocolo.estado !== "aprobado";
-  // Con el protocolo aprobado el título ya no cambia (Art. 44); solo se
-  // muestra la sección si hay historial que consultar.
+  const puedeSolicitar = ESTADOS_CAMBIABLES.includes(protocolo.estado);
+  // Con el protocolo aprobado el título ya no cambia (Art. 44), ni en baja
+  // (HU-23); solo se muestra la sección si hay historial que consultar.
   if (!puedeSolicitar && solicitudes.length === 0) return null;
 
   async function enviar(e) {
