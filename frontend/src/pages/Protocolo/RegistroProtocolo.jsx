@@ -6,7 +6,7 @@ import { api } from "../../lib/api";
 import { ordenarPorNombre } from "../../lib/directores";
 import { AZUL_MEDIO } from "../../lib/theme";
 import FormDirectorExterno from "./FormDirectorExterno";
-import { claseArchivo, claseBotonSecundario, claseInput, claseLabel } from "./estilos";
+import { claseArchivo, claseBotonSecundario, claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
 
 const ESTADOS_VIGENTES = ["registrado", "en_evaluacion", "aprobado"];
 const MAX_TITULO = 300;
@@ -41,7 +41,11 @@ export default function RegistroProtocolo({ onRegistrado }) {
     setErrorCarga(null);
     try {
       const [protocolos, elegibilidad] = await Promise.all([api("/api/protocolos/mio"), api("/api/elegibilidad/mi")]);
-      const tieneVigente = (Array.isArray(protocolos) ? protocolos : []).some((p) => ESTADOS_VIGENTES.includes(p.estado));
+      // Tampoco se registra otro mientras uno no aprobado de la ronda 1 se puede
+      // corregir y reenviar (HU-23); el backend responde 409. En baja, sí.
+      const tieneVigente = (Array.isArray(protocolos) ? protocolos : []).some(
+        (p) => ESTADOS_VIGENTES.includes(p.estado) || (p.estado === "no_aprobado" && p.ronda === 1),
+      );
       const esElegible = Array.isArray(elegibilidad) && elegibilidad[0]?.estado === "elegible";
       setVigente(tieneVigente);
       setElegible(esElegible);
@@ -134,11 +138,15 @@ export default function RegistroProtocolo({ onRegistrado }) {
   return (
     <section aria-labelledby="registro-protocolo" className="min-w-0">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#1878B6]">
-          <IconoDocumento className="h-6 w-6" />
+        <span className={claseIconoSecundario}>
+          <IconoDocumento className="h-5 w-5" />
         </span>
         <div>
-          <h2 id="registro-protocolo" className="text-2xl font-bold text-slate-900">
+          <h2
+            id="registro-protocolo"
+            tabIndex={-1}
+            className={`${claseTituloSecundario} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500`}
+          >
             Registrar protocolo
           </h2>
           <p className="mt-1 text-sm text-slate-500">Registra tu protocolo de Trabajo Terminal con sus directores</p>
