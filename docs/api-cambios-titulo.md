@@ -21,14 +21,20 @@ aprobado el protocolo (Art. 44).
    - **la evaluación se reinicia**: los dictámenes y observaciones de los
      sinodales se archivan (`protocolo_evaluaciones_historial`) y cada sinodal
      queda otra vez sin evaluar. Los sinodales y la Academia se conservan;
-   - si el protocolo estaba `no_aprobado`, vuelve a `en_evaluacion`; si estaba
-     `registrado` o `en_evaluacion`, conserva su estado.
+   - si el protocolo estaba `no_aprobado`, vuelve a `en_evaluacion` y pasa a la
+     **ronda 2**: cuenta como su corrección y reenvío (HU-23, ver
+     `docs/api-protocolos.md`). Se guarda la versión de la ronda 1 si falta y
+     una de la ronda 2 con el título nuevo y sin documento (el protocolo
+     corregido se consulta desde la solicitud). Si en la ronda 2 vuelve a salir
+     no aprobado, el protocolo causa `baja`;
+   - si estaba `registrado` o `en_evaluacion`, conserva su estado y su ronda.
 4. Al **rechazar**, el protocolo no cambia y el alumno puede enviar otra
    solicitud.
 5. Si los sinodales **aprueban el protocolo** mientras hay una solicitud
    pendiente, esta se cierra sola como `rechazada` (después de la aprobación el
    título ya no cambia, Art. 44), con `resuelta_por` en `null` y el motivo en
-   `observaciones_resolucion`.
+   `observaciones_resolucion`. Lo mismo pasa si el protocolo **causa baja**
+   (HU-23).
 
 Reglas:
 
@@ -38,7 +44,7 @@ Reglas:
 - Aplica al protocolo **más reciente del que el alumno es responsable** y que
   está `registrado`, `en_evaluacion` o `no_aprobado`. Si no tiene ninguno así,
   se responde según su protocolo más reciente: `403` si es compañero, `409` si
-  está `aprobado`.
+  está `aprobado` o en `baja`.
 - Una sola solicitud pendiente por protocolo.
 - No hay ventana de calendario (depende del Calendario de Actividades, HU-27).
 - Quien dirige o es sinodal del protocolo no puede resolver la solicitud
@@ -81,7 +87,7 @@ Los documentos se guardan en `backend/uploads/cambios-titulo/`.
   "resuelta_en": null,
   "resuelta_por": null,
   "observaciones_resolucion": null,
-  "protocolo": { "id": 3, "titulo": "…", "estado": "registrado" },
+  "protocolo": { "id": 3, "titulo": "…", "estado": "registrado", "ronda": 1 },
   "alumno": { "id": 8, "nombre": "…", "boleta": "…", "carrera": "ISC" },
   "integrantes": [
     { "id": 8, "nombre": "…", "boleta": "…", "carrera": "ISC", "es_responsable": true },
@@ -164,9 +170,9 @@ Solo `catt_ejecutivo` y `catt_auxiliar`. Body JSON
 
 Entidad `solicitudes_cambio_titulo`: `solicitar_cambio_titulo`,
 `aprobar_cambio_titulo` (detalle: título anterior y nuevo, estado anterior y
-nuevo, evaluaciones archivadas) y `rechazar_cambio_titulo` (con
+nuevo, ronda, evaluaciones archivadas) y `rechazar_cambio_titulo` (con
 `automatica: true` y sin usuario cuando se cerró sola al aprobarse el
-protocolo).
+protocolo o al causar baja).
 
 ## Efecto en otras rutas
 
@@ -179,6 +185,8 @@ protocolo).
   (`POST /api/protocolos/:id/evaluacion`).
 - Un alumno o docente con solicitudes o evaluaciones archivadas no se puede
   eliminar (solo revocar), igual que con protocolos y evaluaciones.
-- El alumno ya no ve en `GET /api/protocolos/mio` las observaciones del
-  dictamen anterior (se archivaron); solo el personal CATT las consulta en
-  `evaluaciones_previas`.
+- Las observaciones del dictamen anterior se archivan: el personal CATT las
+  consulta en `evaluaciones_previas`. El alumno y el director las ven en
+  `observaciones_anteriores` de `GET /api/protocolos/mio` y `/dirigidos` cuando
+  son de una ronda anterior (al aprobarse sobre uno `no_aprobado`); las
+  archivadas de la ronda en curso siguen ocultas mientras no haya dictamen.
