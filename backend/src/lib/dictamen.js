@@ -10,6 +10,46 @@ export function dictamenFinal(dictamenes) {
   return null;
 }
 
+// Filtro de cada modo de archivado sobre protocolo_sinodales (alias s).
+const MODOS_ARCHIVO = {
+  todas: "s.dictamen IS NOT NULL",
+  no_aprobado: "s.dictamen = 'no_aprobado'",
+};
+
+// Archiva en protocolo_evaluaciones_historial las evaluaciones entregadas de
+// un protocolo, con la ronda vigente (protocolos.ronda), y deja a esos
+// sinodales sin dictamen para que vuelvan a evaluar.
+//   modo "todas"        todas las evaluadas (cambio de título aprobado)
+//   modo "no_aprobado"  solo las que rechazaron (reenvío, HU-23)
+// `titulo` es el título que se evaluó; `solicitudId`, la solicitud de cambio
+// de título que provocó el reinicio (o null). Con `docentes` solo archiva a
+// esos sinodales (sustitución, PUT /:id/sinodales). Llamar antes de cambiar
+// la ronda. Devuelve los docente_id archivados.
+export async function archivarEvaluaciones(client, protocoloId, { modo, titulo, solicitudId = null, docentes = null }) {
+  const filtro = MODOS_ARCHIVO[modo];
+  if (!filtro) throw new Error(`modo de archivado desconocido: ${modo}`);
+  const { rows } = await client.query(
+    `INSERT INTO protocolo_evaluaciones_historial
+       (protocolo_id, docente_id, dictamen, observaciones, evaluado_en, titulo, solicitud_id, ronda)
+     SELECT s.protocolo_id, s.docente_id, s.dictamen, s.observaciones, s.evaluado_en, $2, $3, p.ronda
+       FROM protocolo_sinodales s JOIN protocolos p ON p.id = s.protocolo_id
+      WHERE s.protocolo_id = $1 AND ${filtro} AND ($4::int[] IS NULL OR s.docente_id = ANY($4))
+      ORDER BY s.docente_id
+     RETURNING docente_id`,
+    [protocoloId, titulo, solicitudId, docentes],
+  );
+  const ids = rows.map((r) => r.docente_id);
+  if (ids.length > 0) {
+    await client.query(
+      `UPDATE protocolo_sinodales
+          SET dictamen = NULL, observaciones = NULL, evaluado_en = NULL
+        WHERE protocolo_id = $1 AND docente_id = ANY($2)`,
+      [protocoloId, ids],
+    );
+  }
+  return ids;
+}
+
 export async function aplicarDictamen(client, protocoloId) {
   const { rows: prot } = await client.query(
     "SELECT estado FROM protocolos WHERE id = $1 FOR UPDATE",

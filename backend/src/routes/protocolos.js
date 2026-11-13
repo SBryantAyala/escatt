@@ -8,7 +8,7 @@ import multer from "multer";
 
 import { enTransaccion, pool } from "../db/index.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
-import { aplicarDictamen } from "../lib/dictamen.js";
+import { aplicarDictamen, archivarEvaluaciones } from "../lib/dictamen.js";
 import { sqlCarreraVisible } from "../lib/alumnos.js";
 import {
   ESTADOS_VIGENTES,
@@ -852,15 +852,13 @@ router.put(
         return { status: 400, error: "Un director del protocolo no puede ser su sinodal" };
       }
 
-      for (const saliente of salen) {
-        if (saliente.dictamen !== null) {
-          await client.query(
-            `INSERT INTO protocolo_evaluaciones_historial
-               (protocolo_id, docente_id, dictamen, observaciones, evaluado_en, titulo)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [id, saliente.docente_id, saliente.dictamen, saliente.observaciones, saliente.evaluado_en, p.titulo],
-          );
-        }
+      // Se archiva la evaluación de quien sale (si la entregó), con la ronda vigente.
+      if (salen.length > 0) {
+        await archivarEvaluaciones(client, id, {
+          modo: "todas",
+          titulo: p.titulo,
+          docentes: salen.map((a) => a.docente_id),
+        });
       }
       await client.query("DELETE FROM protocolo_sinodales WHERE protocolo_id = $1 AND docente_id <> ALL($2)", [
         id,

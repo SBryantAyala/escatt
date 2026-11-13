@@ -9,6 +9,7 @@ import multer from "multer";
 import { enTransaccion, pool } from "../db/index.js";
 import { sqlCarreraVisible } from "../lib/alumnos.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
+import { archivarEvaluaciones } from "../lib/dictamen.js";
 import { sqlIntegrantes, validarReingreso } from "../lib/equipo.js";
 import { ROLES_STAFF, tieneRol } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
@@ -439,20 +440,9 @@ router.patch(
 
         // La evaluación empieza de nuevo: lo evaluado se archiva y los
         // sinodales (si ya los hay) conservan su lugar, sin dictamen.
-        const { rowCount: archivadas } = await client.query(
-          `INSERT INTO protocolo_evaluaciones_historial
-             (protocolo_id, docente_id, dictamen, observaciones, evaluado_en, titulo, solicitud_id)
-           SELECT protocolo_id, docente_id, dictamen, observaciones, evaluado_en, $2, $3
-             FROM protocolo_sinodales
-            WHERE protocolo_id = $1 AND dictamen IS NOT NULL`,
-          [s.protocolo_id, p.titulo, id],
-        );
-        await client.query(
-          `UPDATE protocolo_sinodales
-              SET dictamen = NULL, observaciones = NULL, evaluado_en = NULL
-            WHERE protocolo_id = $1`,
-          [s.protocolo_id],
-        );
+        const archivadas = (
+          await archivarEvaluaciones(client, s.protocolo_id, { modo: "todas", titulo: p.titulo, solicitudId: id })
+        ).length;
         const estadoNuevo = p.estado === "no_aprobado" ? "en_evaluacion" : p.estado;
         await client.query("UPDATE protocolos SET titulo = $1, estado = $2 WHERE id = $3", [
           s.titulo_propuesto,
