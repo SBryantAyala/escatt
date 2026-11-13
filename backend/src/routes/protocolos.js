@@ -17,6 +17,7 @@ import {
   listaDeCorreos,
   parsearLista,
   periodoElegibleDe,
+  protocoloPorCorregirDe,
   protocoloVigenteDe,
   sqlIntegrantes,
   validarEquipo,
@@ -45,6 +46,11 @@ const ROLES_CONSULTA = ["admin_sistema", ...ROLES_STAFF];
 // puede registrar otro ni sumarse a uno. Uno "no_aprobado" en la ronda 1 se
 // corrige y reenvía una sola vez (HU-23, POST /:id/reenvio): vuelve a
 // evaluación en la ronda 2 y, si sale otra vez no aprobado, causa "baja".
+
+// HU-23: con un protocolo no aprobado que aún se puede corregir y reenviar no
+// se registra otro (ni como responsable ni como integrante de ese equipo).
+const MSG_POR_CORREGIR =
+  "Tu protocolo no aprobado todavía se puede corregir y reenviar; no puedes registrar otro mientras tanto";
 
 const SINODALES_POR_PROTOCOLO = 3;
 const MAX_DIRECTORES = 2;
@@ -554,7 +560,7 @@ router.post(
       return res.status(400).json({ error: "Ese correo es el tuyo; ya eres parte del equipo" });
     }
     const periodo = await periodoElegibleDe(pool, req.usuario.id);
-    if (!periodo || (await protocoloVigenteDe(pool, req.usuario.id))) {
+    if (!periodo || (await protocoloVigenteDe(pool, req.usuario.id)) || (await protocoloPorCorregirDe(pool, req.usuario.id))) {
       return res.status(409).json({ error: "Solo puedes armar un equipo si puedes registrar un protocolo" });
     }
     const v = await validarEquipo(pool, correos, { periodo });
@@ -631,6 +637,9 @@ router.post(
     if (await protocoloVigenteDe(pool, req.usuario.id)) {
       return rechazar(409, "Ya tienes un protocolo registrado o formas parte de uno; no puedes registrar otro");
     }
+    if (await protocoloPorCorregirDe(pool, req.usuario.id)) {
+      return rechazar(409, MSG_POR_CORREGIR);
+    }
 
     const { rows: docentes } = await pool.query(
       `SELECT u.id FROM docentes d JOIN usuarios u ON u.id = d.usuario_id
@@ -666,6 +675,7 @@ router.post(
         if (await protocoloVigenteDe(client, req.usuario.id)) {
           return { status: 409, error: "Ya tienes un protocolo registrado o formas parte de uno; no puedes registrar otro" };
         }
+        if (await protocoloPorCorregirDe(client, req.usuario.id)) return { status: 409, error: MSG_POR_CORREGIR };
         const v = await validarEquipo(client, correos, { periodo, bloquear: true });
         if (v.error) return v;
         const { companeros } = v;

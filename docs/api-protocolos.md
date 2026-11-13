@@ -121,8 +121,12 @@ se elige uno ya registrado.
 `201` con la ficha. Errores:
 - `409` si la elegibilidad del periodo más reciente del alumno no es `elegible`.
 - `409` si ya tiene (o forma parte de) un protocolo `registrado`, `en_evaluacion` o `aprobado`.
+- `409` si tiene (o forma parte de) un protocolo `no_aprobado` en la ronda 1, que
+  todavía se puede corregir y reenviar (HU-23): «Tu protocolo no aprobado todavía
+  se puede corregir y reenviar; no puedes registrar otro mientras tanto». Uno en
+  `baja` no lo impide.
 - `400` si faltan campos, el total entre `directores` y `directores_externos` no es 1 o 2, no hay ningún docente, hay más de un externo, algún docente no está activo o el externo no existe.
-- Compañeros: `400` si un correo es inválido o es el propio, o si hay más de `MAX_INTEGRANTES` alumnos contando al responsable (hoy 4, constante en `lib/equipo.js`; el cliente aún no confirma el máximo). `409` si algún compañero no tiene cuenta de alumno activa, no es `elegible` en el **periodo del protocolo** (el de la elegibilidad del responsable) o ya está en un protocolo vigente. El mensaje es el mismo para los tres motivos, para no revelar la elegibilidad ni los protocolos de otro alumno. Se valida dentro de la transacción con las filas del equipo bloqueadas.
+- Compañeros: `400` si un correo es inválido o es el propio, o si hay más de `MAX_INTEGRANTES` alumnos contando al responsable (hoy 4, constante en `lib/equipo.js`; el cliente aún no confirma el máximo). `409` si algún compañero no tiene cuenta de alumno activa, no es `elegible` en el **periodo del protocolo** (el de la elegibilidad del responsable) o ya está en un protocolo vigente o en uno `no_aprobado` de la ronda 1. El mensaje es el mismo para todos los motivos, para no revelar la elegibilidad ni los protocolos de otro alumno. Se valida dentro de la transacción con las filas del equipo bloqueadas.
 - Los compañeros quedan en el equipo sin confirmar; pueden salirse con `DELETE /api/protocolos/:id/integrantes/yo` mientras el protocolo siga `registrado`.
 
 > Pendiente (HU-27): validar la ventana de registro con el Calendario de la CATT.
@@ -247,6 +251,9 @@ ronda 2 con los mismos sinodales:
 - solo reevalúan quienes dieron `no_aprobado` (su evaluación se archiva en el
   historial con `ronda: 1` y queda sin dictamen) y quienes aún no evaluaban;
 - quienes aprobaron conservan su aprobación;
+- mientras esté `no_aprobado` en la ronda 1, nadie del equipo puede registrar
+  otro protocolo ni sumarse a otro equipo (`409` en `POST /api/protocolos` y en
+  `/companeros/validar`);
 - si en la ronda 2 el dictamen final es `no_aprobado`, el protocolo pasa a
   `baja`: no hay otra oportunidad. `baja` no es vigente, así que el equipo
   puede registrar otro protocolo; tampoco admite cambio de título ni de

@@ -63,6 +63,7 @@ const archivosCambiosTitulo = () => (fs.existsSync(DIR_CAMBIOS_TITULO) ? fs.read
 const protocolo = async (id) => (await q("SELECT estado, ronda, titulo, resumen FROM protocolos WHERE id = $1", [id]))[0];
 const sinodalesDe = async (id) =>
   Object.fromEntries((await q("SELECT docente_id, dictamen FROM protocolo_sinodales WHERE protocolo_id = $1", [id])).map((s) => [s.docente_id, s.dictamen]));
+const MSG_POR_CORREGIR = "Tu protocolo no aprobado todavía se puede corregir y reenviar; no puedes registrar otro mientras tanto";
 const MSG_REINGRESO =
   "Tu protocolo no puede volver a evaluación: todo el equipo debe tener la cuenta activa, la elegibilidad del periodo y ningún otro protocolo vigente";
 
@@ -144,6 +145,26 @@ if (SEC.includes("A")) {
   r = await llamar("POST", `/protocolos/${P6}/reenvio`, tSeb, formulario({ resumen: "Corregido" }));
   verificar("integrante con otro protocolo vigente (409)", r.status === 409 && r.datos.error === MSG_REINGRESO, JSON.stringify(r.datos));
   await q("DELETE FROM protocolos WHERE id = $1", [otro.id]);
+
+  // Con un protocolo no aprobado en la ronda 1 no se registra otro: ni el
+  // responsable, ni un integrante, ni sumándolo como compañero.
+  const roberto = await idDe("roberto.mendoza@ipn.mx");
+  const registro = (campos = {}) =>
+    formulario({ titulo: "Otro protocolo", resumen: "Objetivo.", directores: String(roberto), visto_bueno: pdf("visto-bueno.pdf"), ...campos });
+  const protocolosAntes = (await q("SELECT count(*)::int AS n FROM protocolos"))[0].n;
+  const subidos = archivosSubidos();
+  r = await llamar("POST", "/protocolos", tSeb, registro());
+  verificar("el responsable no registra otro (409)", r.status === 409 && r.datos.error === MSG_POR_CORREGIR, JSON.stringify(r.datos));
+  r = await llamar("POST", "/protocolos", tRenata, registro());
+  verificar("la compañera tampoco (409)", r.status === 409 && r.datos.error === MSG_POR_CORREGIR, JSON.stringify(r.datos));
+  r = await llamar("POST", "/protocolos/companeros/validar", tJon, { correo: "renata.ochoa@alumno.ipn.mx" });
+  verificar("no se valida como compañera de otro equipo (409)", r.status === 409 && /por corregir/.test(r.datos.error ?? ""), JSON.stringify(r.datos));
+  r = await llamar("POST", "/protocolos", tJon, registro({ integrantes: "renata.ochoa@alumno.ipn.mx" }));
+  verificar("ni se registra otro equipo con ella (409)", r.status === 409 && /por corregir/.test(r.datos.error ?? ""), JSON.stringify(r.datos));
+  verificar(
+    "no se crea ningún protocolo ni queda el archivo",
+    (await q("SELECT count(*)::int AS n FROM protocolos"))[0].n === protocolosAntes && archivosSubidos() === subidos,
+  );
 }
 
 console.log("B. reenvío feliz");

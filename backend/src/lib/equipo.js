@@ -36,9 +36,10 @@ export const esIntegrante = (usuarioId, integrantes) => (integrantes ?? []).some
 // Protocolo vigente más reciente del que la persona es integrante (o null).
 // `alumno_id` es el responsable.
 //
-// Uno "no_aprobado" no cuenta: el equipo puede registrar otro. Si vuelve a
-// evaluación (cambio de título aprobado), validarReingreso comprueba que
-// ningún integrante tenga ya otro protocolo vigente.
+// Uno "no_aprobado" no cuenta como vigente, pero en la ronda 1 bloquea el
+// registro de otro (protocoloPorCorregirDe). Si vuelve a evaluación (reenvío o
+// cambio de título aprobado), validarReingreso comprueba que ningún
+// integrante tenga ya otro protocolo vigente.
 export async function protocoloVigenteDe(client, usuarioId, { bloquear = false } = {}) {
   const { rows } = await client.query(
     `SELECT p.id, p.alumno_id, p.titulo, p.estado
@@ -48,6 +49,25 @@ export async function protocoloVigenteDe(client, usuarioId, { bloquear = false }
       ORDER BY p.creado_en DESC, p.id DESC
       LIMIT 1${bloquear ? " FOR UPDATE OF p" : ""}`,
     [usuarioId, ESTADOS_VIGENTES],
+  );
+  return rows[0] ?? null;
+}
+
+// Protocolo "no_aprobado" en la ronda 1 del que la persona es integrante (o
+// null): todavía se puede corregir y reenviar (HU-23), así que mientras tanto
+// nadie del equipo puede registrar otro ni sumarse a uno nuevo. En baja ya no.
+//
+// Pendiente (HU-27): cuando venza el plazo para reenviar (Calendario de la
+// CATT), este bloqueo debe dejar de aplicar.
+export async function protocoloPorCorregirDe(client, usuarioId) {
+  const { rows } = await client.query(
+    `SELECT p.id, p.alumno_id, p.titulo
+       FROM protocolos p
+       JOIN protocolo_integrantes i ON i.protocolo_id = p.id AND i.alumno_id = $1
+      WHERE p.estado = 'no_aprobado' AND p.ronda = 1
+      ORDER BY p.creado_en DESC, p.id DESC
+      LIMIT 1`,
+    [usuarioId],
   );
   return rows[0] ?? null;
 }
@@ -83,11 +103,12 @@ export const listaDeCorreos = (valor) =>
 // elegibilidad ni de los protocolos de otro alumno.
 const noSePuedeAgregar = (correo, periodo) =>
   `No se puede agregar a ${correo} al equipo: debe ser un alumno con cuenta activa, ` +
-  `con elegibilidad para TT validada en el periodo ${periodo} y sin otro protocolo vigente`;
+  `con elegibilidad para TT validada en el periodo ${periodo} y sin otro protocolo vigente o por corregir`;
 
 // Valida a los compañeros del equipo para el periodo del protocolo y devuelve
 // { companeros } o { status, error }. Cada uno debe ser un alumno con cuenta
-// activa, elegible en ese periodo y sin otro protocolo vigente.
+// activa, elegible en ese periodo, sin otro protocolo vigente y sin uno no
+// aprobado que todavía pueda corregir y reenviar (ronda 1, HU-23).
 //
 // Con `bloquear` (dentro de la transacción del registro, después de bloquear
 // sus filas de alumnos) deja bloqueadas sus filas de usuarios y elegibilidad
@@ -113,7 +134,7 @@ export async function validarEquipo(client, correos, { periodo, bloquear = false
   const { rows: ocupados } = await client.query(
     `SELECT DISTINCT i.alumno_id
        FROM protocolo_integrantes i JOIN protocolos p ON p.id = i.protocolo_id
-      WHERE i.alumno_id = ANY($1) AND p.estado = ANY($2)`,
+      WHERE i.alumno_id = ANY($1) AND (p.estado = ANY($2) OR (p.estado = 'no_aprobado' AND p.ronda = 1))`,
     [rows.map((r) => r.id), ESTADOS_VIGENTES],
   );
   const ocupado = rows.find((r) => ocupados.some((o) => o.alumno_id === r.id));
