@@ -46,6 +46,8 @@ const ALUMNOS = [
   { nombre: "Jonathan Uriel", apellido_paterno: "Salazar", apellido_materno: "Nava", correo: "jonathan.salazar@alumno.ipn.mx", telefono: "5589012376", boleta: "2021630074", carrera: "ISC", plan_estudios: "2020" },
   { nombre: "Valeria Guadalupe", apellido_paterno: "Escamilla", apellido_materno: "Cortés", correo: "valeria.escamilla@alumno.ipn.mx", telefono: "5590123487", boleta: "2019630288", carrera: "LCD", plan_estudios: "2009" },
   { nombre: "Emmanuel Rodrigo", apellido_paterno: "Barrera", apellido_materno: "Solís", correo: "emmanuel.barrera@alumno.ipn.mx", telefono: "5501234598", boleta: "2020630156", carrera: "IIA", plan_estudios: "2020" },
+  { nombre: "Renata", apellido_paterno: "Ochoa", apellido_materno: "Lima", correo: "renata.ochoa@alumno.ipn.mx", telefono: "5512340987", boleta: "2020630201", carrera: "ISC", plan_estudios: "2020" },
+  { nombre: "Andrés", apellido_paterno: "Villalobos", apellido_materno: "Ríos", correo: "andres.villalobos@alumno.ipn.mx", telefono: "5523450198", boleta: "2020630214", carrera: "IIA", plan_estudios: "2020" },
 ];
 
 const DOCENTES = [
