@@ -152,7 +152,7 @@ export default function CambioTitulo({ actor }) {
               <span className="font-semibold text-slate-800">Título actual: </span>
               {protocolo.titulo}
             </p>
-            <p className="mt-2 text-sm text-slate-500">{AVISO_REINICIO[protocolo.estado]}</p>
+            <p className="mt-2 text-sm text-slate-700">{AVISO_REINICIO[protocolo.estado]}</p>
 
             <label className="mt-4 block">
               <span className={claseLabel}>Nuevo título</span>
