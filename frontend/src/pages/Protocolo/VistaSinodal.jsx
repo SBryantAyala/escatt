@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -8,7 +8,8 @@ import { api, descargarArchivo } from "../../lib/api";
 import { nombreDirector } from "../../lib/directores";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
-import { claseBotonPrimario } from "./estilos";
+import { claseBotonPrimario, claseBotonSecundario } from "./estilos";
+import { MarcaRonda, Versiones } from "./Rondas";
 import { formatearFecha } from "../../lib/fechas";
 
 // Pantalla: protocolos que evalúo como sinodal (HU-21). Consume
@@ -144,11 +145,16 @@ export default function VistaSinodal({ encabezado = true, onCargado }) {
   const [protocolos, setProtocolos] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
 
-  useEffect(() => {
+  const cargar = useCallback(() => {
+    setErrorCarga(null);
     api("/api/protocolos/por-evaluar")
       .then((data) => setProtocolos(Array.isArray(data) ? data : []))
       .catch((e) => setErrorCarga(e.message));
   }, []);
+
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
 
   useEffect(() => {
     if (protocolos) onCargado?.(protocolos);
@@ -192,9 +198,12 @@ export default function VistaSinodal({ encabezado = true, onCargado }) {
       )}
 
       {errorCarga && (
-        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          No se pudieron cargar tus protocolos por evaluar. {errorCarga}
-        </p>
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <p role="alert">No se pudieron cargar tus protocolos por evaluar. {errorCarga}</p>
+          <button type="button" onClick={cargar} className={`mt-3 bg-white ${claseBotonSecundario}`}>
+            Reintentar
+          </button>
+        </div>
       )}
 
       {!protocolos && !errorCarga && (
@@ -231,7 +240,10 @@ export default function VistaSinodal({ encabezado = true, onCargado }) {
                           .join(" · ")}`}
                     </p>
                   </div>
-                  <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+                  <div className="flex flex-wrap gap-2">
+                    <MarcaRonda protocolo={p} />
+                    <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+                  </div>
                 </div>
 
                 {p.resumen && (
@@ -247,7 +259,7 @@ export default function VistaSinodal({ encabezado = true, onCargado }) {
                   <button
                     type="button"
                     onClick={() => verVistoBueno(p)}
-                    className="mt-2 min-h-10 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className={`mt-2 ${claseBotonSecundario}`}
                   >
                     Ver visto bueno del director
                   </button>
@@ -257,10 +269,42 @@ export default function VistaSinodal({ encabezado = true, onCargado }) {
                   <button
                     type="button"
                     onClick={() => verProtocoloCorregido(p)}
-                    className="mt-2 ml-2 min-h-10 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className={`mt-2 ml-2 ${claseBotonSecundario}`}
                   >
                     Ver protocolo corregido
                   </button>
+                )}
+
+                {p.ronda === 2 && (
+                  <>
+                    <p className="mt-3 text-sm text-slate-600">
+                      El alumno corrigió y reenvió este protocolo. Es su segunda y última evaluación: si sale no
+                      aprobado, causa baja.
+                    </p>
+                    {p.mi_evaluacion_anterior && (
+                      <div className="mt-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-700">
+                            Tu evaluación de la ronda {p.mi_evaluacion_anterior.ronda}:
+                          </span>
+                          <Etiqueta variante={DICTAMENES[p.mi_evaluacion_anterior.dictamen].variante}>
+                            {DICTAMENES[p.mi_evaluacion_anterior.dictamen].etiqueta}
+                          </Etiqueta>
+                          {p.mi_evaluacion_anterior.evaluado_en && (
+                            <span className="text-xs text-slate-500">
+                              Entregada el {formatearFecha(p.mi_evaluacion_anterior.evaluado_en)}
+                            </span>
+                          )}
+                        </div>
+                        {p.mi_evaluacion_anterior.observaciones && (
+                          <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+                            {p.mi_evaluacion_anterior.observaciones}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    <Versiones protocolo={p} />
+                  </>
                 )}
 
                 {mia && (

@@ -31,7 +31,7 @@ const AVISO_REINICIO = {
   en_evaluacion:
     "Si la CATT lo aprueba, la evaluación vuelve a empezar: los dictámenes que ya hayan entregado tus sinodales se archivan y cada uno evalúa de nuevo.",
   no_aprobado:
-    "Si la CATT lo aprueba, tu protocolo vuelve a evaluación con los mismos sinodales, que lo evalúan de nuevo con el título nuevo.",
+    "Si la CATT lo aprueba, tu protocolo vuelve a evaluación con los mismos sinodales, que lo evalúan de nuevo con el título nuevo. Cuenta como tu única corrección y reenvío: si vuelve a salir no aprobado, el protocolo causa baja.",
 };
 
 export default function CambioTitulo({ actor }) {

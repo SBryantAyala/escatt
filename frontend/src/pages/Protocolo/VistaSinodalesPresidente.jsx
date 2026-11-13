@@ -9,6 +9,7 @@ import { nombreDirector } from "../../lib/directores";
 import { claseBotonPrimario, claseBotonSecundario, claseInput } from "./estilos";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
+import { MarcaRonda, Versiones } from "./Rondas";
 
 const SINODALES = 3;
 
@@ -94,8 +95,12 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
             <p className="mt-1 text-xs text-slate-500">Dirige: {protocolo.directores.map(nombreDirector).join(" · ")}</p>
           )}
         </div>
-        <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+        <div className="flex flex-wrap gap-2">
+          <MarcaRonda protocolo={protocolo} />
+          <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+        </div>
       </div>
+      {protocolo.ronda === 2 && <Versiones protocolo={protocolo} />}
 
       {!editable && actuales.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm text-slate-600">
@@ -217,7 +222,7 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
   }, [protocolos, onCargado]);
 
   const porAsignar = protocolos?.filter((p) => p.estado === "registrado" || p.estado === "en_evaluacion") ?? [];
-  const cerrados = protocolos?.filter((p) => p.estado === "aprobado" || p.estado === "no_aprobado") ?? [];
+  const cerrados = protocolos?.filter((p) => ["aprobado", "no_aprobado", "baja"].includes(p.estado)) ?? [];
 
   return (
     <div className="min-w-0">

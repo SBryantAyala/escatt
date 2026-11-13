@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { IconoDocumento } from "../../components/iconos";
@@ -7,6 +7,8 @@ import { nombreDirector } from "../../lib/directores";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
 import { formatearFecha } from "../../lib/fechas";
+import { claseBotonSecundario } from "./estilos";
+import { MarcaRonda, ObservacionesAnteriores, Versiones } from "./Rondas";
 
 // Pantalla: protocolos que dirijo y su estado (HU-25). Solo lectura: el
 // director da seguimiento, no edita el protocolo. Consume
@@ -19,11 +21,16 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
   const [protocolos, setProtocolos] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
 
-  useEffect(() => {
+  const cargar = useCallback(() => {
+    setErrorCarga(null);
     api("/api/protocolos/dirigidos")
       .then((data) => setProtocolos(Array.isArray(data) ? data : []))
       .catch((e) => setErrorCarga(e.message));
   }, []);
+
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
 
   useEffect(() => {
     if (protocolos) onCargado?.(protocolos);
@@ -44,9 +51,12 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
       )}
 
       {errorCarga && (
-        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          No se pudieron cargar tus protocolos. {errorCarga}
-        </p>
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <p role="alert">No se pudieron cargar tus protocolos. {errorCarga}</p>
+          <button type="button" onClick={cargar} className={`mt-3 bg-white ${claseBotonSecundario}`}>
+            Reintentar
+          </button>
+        </div>
       )}
 
       {!protocolos && !errorCarga && (
@@ -80,7 +90,10 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
                       {otros ? ` · Directores: ${otros}` : ""}
                     </p>
                   </div>
-                  <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+                  <div className="flex flex-wrap gap-2">
+                    <MarcaRonda protocolo={p} />
+                    <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+                  </div>
                 </div>
 
                 {p.observaciones.length > 0 && (
@@ -101,6 +114,13 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
                       ))}
                     </ul>
                   </div>
+                )}
+
+                {p.ronda === 2 && (
+                  <>
+                    <ObservacionesAnteriores observaciones={p.observaciones_anteriores} />
+                    <Versiones protocolo={p} />
+                  </>
                 )}
               </li>
             );

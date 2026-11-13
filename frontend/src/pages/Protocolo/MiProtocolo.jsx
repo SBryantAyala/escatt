@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -8,6 +8,8 @@ import { api } from "../../lib/api";
 import { nombreDirector } from "../../lib/directores";
 import { integrantesDe } from "../../lib/integrantes";
 import Integrantes from "./Integrantes";
+import { claseArchivo, claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel } from "./estilos";
+import { ObservacionesAnteriores, Versiones } from "./Rondas";
 
 const ESTADOS = {
   registrado: {
@@ -34,7 +36,133 @@ const ESTADOS = {
     titulo: "Tu protocolo no fue aprobado",
     texto: "Un sinodal lo evaluó como no aprobado. Revisa las observaciones.",
   },
+  baja: {
+    etiqueta: "Baja",
+    variante: "peligro",
+    titulo: "Tu protocolo causó baja",
+    texto:
+      "Después de corregirlo y reenviarlo volvió a ser evaluado como no aprobado, así que se dio de baja. Podrás registrar un protocolo nuevo en el siguiente periodo de registro que publique la CATT.",
+  },
 };
+
+// Ronda 2 en evaluación: ya se corrigió y reenvió (HU-23).
+const SEGUNDA_EVALUACION = {
+  etiqueta: "Segunda evaluación",
+  variante: "alerta",
+  titulo: "Tu protocolo corregido está en su segunda evaluación",
+  texto:
+    "Vuelven a evaluarlo los sinodales que no lo habían aprobado; quienes lo aprobaron conservan su aprobación. Si sale no aprobado otra vez, el protocolo causa baja.",
+};
+
+const MAX_RESUMEN = 5000;
+const TAMANO_MAXIMO = 10 * 1024 * 1024;
+
+// HU-23: el responsable corrige el resumen y/o sube el protocolo corregido y
+// lo reenvía una sola vez. El título no se cambia aquí.
+function FormularioReenvio({ protocolo, onReenviado }) {
+  const aviso = useAviso();
+  const entrada = useRef(null);
+  const [resumen, setResumen] = useState(protocolo.resumen ?? "");
+  const [archivo, setArchivo] = useState(null);
+  const [error, setError] = useState(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const idBase = `reenvio-${protocolo.id}`;
+
+  function revisar(e) {
+    e.preventDefault();
+    const cambioResumen = resumen.trim() !== "" && resumen.trim() !== (protocolo.resumen ?? "").trim();
+    if (!cambioResumen && !archivo) {
+      return setError("Corrige el resumen o adjunta el protocolo corregido para reenviarlo.");
+    }
+    if (resumen.trim().length > MAX_RESUMEN) {
+      return setError(`El resumen no puede pasar de ${MAX_RESUMEN} caracteres.`);
+    }
+    if (archivo && archivo.type !== "application/pdf") return setError("El protocolo corregido debe ser un PDF.");
+    if (archivo && archivo.size > TAMANO_MAXIMO) return setError("El archivo no puede pasar de 10 MB.");
+    setError(null);
+    setConfirmando(true);
+  }
+
+  async function reenviar() {
+    setEnviando(true);
+    try {
+      const cuerpo = new FormData();
+      const cambioResumen = resumen.trim() !== (protocolo.resumen ?? "").trim();
+      if (cambioResumen && resumen.trim()) cuerpo.append("resumen", resumen.trim());
+      if (archivo) cuerpo.append("archivo", archivo);
+      await api(`/api/protocolos/${protocolo.id}/reenvio`, { method: "POST", body: cuerpo });
+      setConfirmando(false);
+      aviso.exito("Protocolo reenviado. Vuelve a evaluación con los mismos sinodales.");
+      onReenviado();
+    } catch (err) {
+      setConfirmando(false);
+      aviso.error(err.message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={revisar} noValidate className="mt-4 space-y-4">
+      <div>
+        <label htmlFor={`${idBase}-resumen`} className={claseLabel}>
+          Resumen u objetivo corregido
+        </label>
+        <textarea
+          id={`${idBase}-resumen`}
+          value={resumen}
+          onChange={(e) => {
+            setError(null);
+            setResumen(e.target.value);
+          }}
+          rows={5}
+          maxLength={MAX_RESUMEN}
+          disabled={enviando}
+          className={claseInput}
+        />
+      </div>
+      <div>
+        <label htmlFor={`${idBase}-archivo`} className={claseLabel}>
+          Protocolo corregido (PDF, opcional)
+        </label>
+        <input
+          ref={entrada}
+          id={`${idBase}-archivo`}
+          type="file"
+          accept="application/pdf,.pdf"
+          disabled={enviando}
+          onChange={(e) => {
+            setError(null);
+            setArchivo(e.target.files?.[0] ?? null);
+          }}
+          className={claseArchivo}
+        />
+        <p className="mt-1.5 text-xs text-slate-500">
+          Máximo 10 MB. El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={enviando} className={claseBotonPrimario}>
+        Reenviar protocolo
+      </button>
+
+      <DialogoConfirmacion
+        abierto={confirmando}
+        titulo="¿Reenviar tu protocolo corregido?"
+        descripcion="Solo vuelven a evaluarlo los sinodales que no lo aprobaron (y quien aún no lo evaluaba); quienes lo aprobaron conservan su aprobación. Es tu última oportunidad: si vuelve a salir no aprobado, el protocolo causa baja."
+        etiquetaConfirmar="Reenviar"
+        cargando={enviando}
+        onConfirmar={reenviar}
+        onCancelar={() => !enviando && setConfirmando(false)}
+      />
+    </form>
+  );
+}
 
 const DICTAMEN = {
   aprobado: "Aprobado",
@@ -43,7 +171,8 @@ const DICTAMEN = {
 
 // `onSalir` avisa a la pantalla cuando el alumno se sale del equipo, para que
 // las demás secciones recarguen.
-export default function MiProtocolo({ actor, onSalir }) {
+// `onReenviado` hace lo mismo cuando reenvía su protocolo corregido (HU-23).
+export default function MiProtocolo({ actor, onSalir, onReenviado }) {
   const aviso = useAviso();
   const [protocolos, setProtocolos] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
@@ -51,6 +180,7 @@ export default function MiProtocolo({ actor, onSalir }) {
   const [saliendo, setSaliendo] = useState(false);
 
   const cargar = useCallback(() => {
+    setErrorCarga(null);
     api("/api/protocolos/mio")
       .then((data) => setProtocolos(Array.isArray(data) ? data : []))
       .catch((e) => setErrorCarga(e.message));
@@ -62,16 +192,25 @@ export default function MiProtocolo({ actor, onSalir }) {
 
   if (errorCarga) {
     return (
-      <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-        No se pudo cargar tu protocolo. {errorCarga}
-      </p>
+      <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert">No se pudo cargar tu protocolo. {errorCarga}</p>
+        <button type="button" onClick={cargar} className={`mt-3 bg-white ${claseBotonSecundario}`}>
+          Reintentar
+        </button>
+      </div>
     );
   }
   if (!protocolos) return <Esqueleto className="h-32 w-full" />;
   if (protocolos.length === 0) return null;
 
   const actual = protocolos[0];
-  const estado = ESTADOS[actual.estado] ?? { etiqueta: actual.estado, variante: "neutro", titulo: actual.titulo, texto: "" };
+  const segunda = actual.ronda === 2 && actual.estado === "en_evaluacion";
+  const estado = segunda
+    ? SEGUNDA_EVALUACION
+    : (ESTADOS[actual.estado] ?? { etiqueta: actual.estado, variante: "neutro", titulo: actual.titulo, texto: "" });
+  // HU-23: uno no aprobado en la ronda 1 se puede corregir y reenviar una vez.
+  const corregible = actual.estado === "no_aprobado" && actual.ronda === 1;
+  const rechazos = actual.observaciones.filter((o) => o.dictamen === "no_aprobado");
   const evaluaron = actual.sinodales.filter((s) => s.evaluo).length;
   const equipo = integrantesDe(actual);
   const responsable = actual.alumno;
@@ -153,7 +292,7 @@ export default function MiProtocolo({ actor, onSalir }) {
           </p>
         )}
 
-        {actual.observaciones.length > 0 && (
+        {!corregible && actual.observaciones.length > 0 && (
           <div className="mt-3 rounded-xl bg-slate-50 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Observaciones de los sinodales
@@ -169,7 +308,48 @@ export default function MiProtocolo({ actor, onSalir }) {
             </ul>
           </div>
         )}
+
+        {actual.ronda === 2 && (
+          <>
+            <ObservacionesAnteriores observaciones={actual.observaciones_anteriores} />
+            <Versiones protocolo={actual} />
+          </>
+        )}
       </div>
+
+      {corregible && (
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+          <h3 className="text-base font-bold text-slate-900">Corrige y reenvía tu protocolo</h3>
+          <p className="mt-1 text-sm text-slate-600">
+            Puedes corregirlo y reenviarlo una sola vez. Solo vuelven a evaluarlo los sinodales que no lo aprobaron;
+            si sale no aprobado otra vez, el protocolo causa baja.
+          </p>
+          {rechazos.length > 0 && (
+            <div className="mt-3 rounded-xl bg-white p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Lo que debes corregir</p>
+              <ul className="mt-2 space-y-2">
+                {rechazos.map((o, i) => (
+                  <li key={i} className="text-sm text-slate-700">
+                    <span className="font-semibold">{o.sinodal}</span>
+                    <span className="text-slate-500"> (No aprobado): </span>
+                    <span className="whitespace-pre-line">{o.observaciones}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {soyResponsable ? (
+            <FormularioReenvio
+              protocolo={actual}
+              onReenviado={() => (onReenviado ? onReenviado() : cargar())}
+            />
+          ) : (
+            <p className="mt-3 text-sm text-slate-600">
+              Solo el responsable del equipo, {responsable.nombre}, puede corregir y reenviar el protocolo.
+            </p>
+          )}
+        </div>
+      )}
 
       <DialogoConfirmacion
         abierto={confirmarSalir}

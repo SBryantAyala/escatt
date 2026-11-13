@@ -8,6 +8,7 @@ import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
 import { tieneRol } from "../../lib/roles";
 import { estadoDe } from "./estados";
+import { MarcaRonda } from "./Rondas";
 import { claseBotonPrimarioBase } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
@@ -52,7 +53,7 @@ function efectoDeAprobar(solicitud) {
   const base = `El título del protocolo cambiará a «${solicitud.titulo_propuesto}».`;
   switch (solicitud.protocolo.estado) {
     case "no_aprobado":
-      return `${base} El protocolo volverá a evaluación con los mismos sinodales y su dictamen anterior se archivará.`;
+      return `${base} El protocolo volverá a evaluación con los mismos sinodales y su dictamen anterior se archivará. Cuenta como su corrección y reenvío: será su segunda y última evaluación, y si sale no aprobado otra vez causa baja.`;
     case "en_evaluacion":
       return `${base} La evaluación se reinicia: los dictámenes entregados se archivan y cada sinodal evalúa de nuevo.`;
     default:
@@ -123,6 +124,7 @@ function Solicitud({ solicitud, puedeResolver, onResuelta, onDesactualizada }) {
           <span className="flex items-center gap-1.5 text-xs text-slate-500">
             Protocolo <Etiqueta variante={estadoProtocolo.variante}>{estadoProtocolo.etiqueta}</Etiqueta>
           </span>
+          <MarcaRonda protocolo={solicitud.protocolo} />
         </div>
       </div>
 
