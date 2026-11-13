@@ -33,6 +33,9 @@ async function abrir(browser, correo, password, ancho = 1280) {
   return { ctx, page };
 }
 const sinDesborde = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// Paso marcado en la línea de avance de «Mi protocolo».
+const pasoActual = async (p) => (await p.locator('ol[aria-label="Avance del protocolo"] [aria-current="step"]').textContent()).trim();
+const queSigue = (p) => p.getByRole("region", { name: "Qué sigue" });
 
 const P6 = sql("SELECT id FROM protocolos WHERE titulo = 'Sistema distribuido de monitoreo de sensores'");
 const P7 = sql("SELECT id FROM protocolos WHERE titulo = 'Recomendador de rutas de transporte público'");
@@ -41,10 +44,15 @@ const browser = await chromium.launch();
 console.log("A. compañero de equipo (solo lectura)");
 let { ctx, page } = await abrir(browser, "renata.ochoa@alumno.ipn.mx", "AlumnoDemo1");
 await page.goto(`${BASE}/panel/protocolo`);
-await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).waitFor();
+await queSigue(page).getByText(/^Esperando a que .+ corrija y reenvíe\.$/).waitFor();
+check(await queSigue(page).getByRole("button").count() === 0, "«Qué sigue» le dice que espera al responsable, sin botón");
 check(await page.getByText("El alcance no está acotado", { exact: false }).count() === 1, "ve las observaciones de quien lo rechazó");
 check(await page.locator(`#reenvio-${P6}-resumen`).count() === 0, "no ve el formulario de reenvío");
-check(await page.getByText(/Solo el responsable del equipo, .+, puede corregir y reenviar/).count() === 1, "se le indica que solo el responsable reenvía");
+check(await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).count() === 0, "no ve el bloque de corrección");
+check((await pasoActual(page)).startsWith("Corrección"), "la línea de avance marca «Corrección»");
+await page.waitForLoadState("networkidle");
+check(await page.getByRole("heading", { name: "Registrar protocolo" }).count() === 0, "con uno por corregir no se ofrece registrar otro");
+check(await page.getByRole("heading", { name: "Cambio de título" }).count() === 0, "la compañera no ve la sección de cambio de título");
 await ctx.close();
 
 console.log("B. responsable: corregir y reenviar");
@@ -57,6 +65,9 @@ const solicitud = sql(
 await page.goto(`${BASE}/panel/protocolo`);
 await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).waitFor();
 await page.getByText("Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar.").waitFor();
+check(await queSigue(page).getByText("Corrige y reenvía tu protocolo.").count() === 1, "«Qué sigue» pide corregir y reenviar");
+await queSigue(page).getByRole("button", { name: "Ir a la corrección" }).click();
+check(await page.evaluate(() => document.activeElement?.id) === `corregir-${P6}`, "«Ir a la corrección» lleva el foco a la corrección");
 check(await page.locator(`#reenvio-${P6}-resumen`).count() === 0, "con un cambio de título pendiente explica por qué no puede reenviar y no muestra el formulario");
 sql(`DELETE FROM solicitudes_cambio_titulo WHERE id = ${solicitud}`);
 await page.reload();
@@ -77,12 +88,14 @@ await page.getByRole("button", { name: "Reenviar protocolo" }).click();
 await page.getByRole("dialog").waitFor();
 const confirmacion = await page.locator("#dialogo-confirmacion-titulo + p").innerText();
 check(/Solo vuelven a evaluarlo los sinodales que no lo aprobaron/.test(confirmacion), "la confirmación dice que solo reevalúan quienes no lo aprobaron");
-check(/última oportunidad/.test(confirmacion) && /causa baja/.test(confirmacion), "la confirmación avisa que es la última oportunidad");
+check(/última oportunidad/.test(confirmacion) && /quedarás dado de baja del Trabajo Terminal/.test(confirmacion), "la confirmación avisa que es la última oportunidad");
 await page.screenshot({ path: `${DIR}/shots/hu23-confirmar.png`, fullPage: true });
 await page.getByRole("dialog").getByRole("button", { name: "Reenviar" }).click();
-await page.getByText("Tu protocolo corregido está en su segunda evaluación").waitFor();
+await queSigue(page).getByText("Tu protocolo está en evaluación. No tienes que hacer nada por ahora.").waitFor();
 check(sql(`SELECT estado || '|' || ronda FROM protocolos WHERE id = ${P6}`) === "en_evaluacion|2", "el protocolo vuelve a evaluación en la ronda 2");
+check((await pasoActual(page)).startsWith("Segunda evaluación"), "la línea de avance marca «Segunda evaluación»");
 check(await page.getByText("Segunda evaluación", { exact: true }).count() === 1, "muestra la etiqueta «Segunda evaluación»");
+check(await page.getByText(/Si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal\./).count() === 1, "avisa de la baja con el texto nuevo");
 check(await page.getByText("Observaciones de la ronda anterior").count() === 1, "muestra las observaciones anteriores");
 check(await page.getByText("Documento de la ronda 1: no almacenado").count() === 1, "la ronda 1 dice que su documento no está almacenado");
 check(await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).count() === 0, "ya no ofrece reenviar");
@@ -111,8 +124,9 @@ check(sql(`SELECT count(*) FROM protocolo_sinodales WHERE protocolo_id = ${P7} A
 console.log("D. baja");
 ({ ctx, page } = await abrir(browser, "andres.villalobos@alumno.ipn.mx", "AlumnoDemo1"));
 await page.goto(`${BASE}/panel/protocolo`);
-await page.getByText("Tu protocolo causó baja").waitFor();
-check(await page.getByText(/Podrás registrar un protocolo nuevo en el siguiente periodo de registro/).count() === 1, "explica que podrá registrar uno nuevo en el siguiente periodo");
+await queSigue(page).getByText("Tu protocolo causó baja. Consulta con la CATT los pasos a seguir.").waitFor();
+check(await queSigue(page).getByRole("button").count() === 0, "«Qué sigue» explica la baja, sin botón");
+check(await page.getByText("Tu protocolo causó baja", { exact: false }).count() === 1, "el aviso de baja no se repite en la ficha");
 check(await page.getByText("Baja", { exact: true }).count() === 1, "etiqueta «Baja»");
 await page.getByRole("heading", { name: "Registrar protocolo" }).waitFor();
 check(await page.getByLabel("Título del protocolo").count() === 1, "puede registrar uno nuevo");
@@ -128,9 +142,9 @@ await ctx.close();
 
 console.log("E. móvil 390 px");
 for (const [correo, password, ruta, espera] of [
-  ["sebastian.dominguez@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo corregido está en su segunda evaluación"],
+  ["sebastian.dominguez@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo está en evaluación. No tienes que hacer nada por ahora."],
   ["renata.ochoa@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Versiones enviadas"],
-  ["andres.villalobos@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo causó baja"],
+  ["andres.villalobos@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo causó baja. Consulta con la CATT los pasos a seguir."],
   ["arturo.delgado@ipn.mx", "DocenteDemo1", "/panel/protocolo?tab=evaluar", "Tu evaluación de la ronda 1:"],
 ]) {
   ({ ctx, page } = await abrir(browser, correo, password, 390));
