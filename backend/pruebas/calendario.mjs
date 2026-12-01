@@ -77,6 +77,8 @@ try {
   const calendario = `/calendario/${encodeURIComponent(periodo)}`;
   const publicar = `${calendario}/publicar`;
   const guardar = (lista, token = ejecutivo) => llamar("PUT", calendario, token, { actividades: lista });
+  const corregir = (etapa, datos, token = ejecutivo) =>
+    llamar("PATCH", `${calendario}/etapas/${etapa}`, token, datos);
   const evaluar = (protocolo, token, base) =>
     llamar("POST", `/protocolos/${protocolo.id}/evaluacion`, token, { dictamen: "aprobado" }, base);
 
@@ -107,6 +109,7 @@ try {
   for (const token of [alumno, docente]) {
     verificar(await llamar("GET", consultaPeriodo, token), 404, "el borrador es privado");
   }
+  verificar(await corregir("evaluacion_1", borrador[4]), 409, "el borrador se edita con PUT", /Usa PUT/);
   verificar(await evaluar(primera, patricia, ESTRICTA), 201, "estricto permite evaluar con borrador");
   const parcial = verificar(await guardar(borrador.slice(0, 2)), 200, "reemplazar borrador completo");
   assert.equal(parcial.actividades.length, 2);
@@ -131,7 +134,7 @@ try {
     [periodo],
   );
   assert.equal(audit.total, 1);
-  verificar(await guardar(actividades(7)), 409, "el calendario publicado es inmutable");
+  verificar(await guardar(actividades(7)), 409, "el calendario publicado no se puede reemplazar con PUT");
   verificar(await llamar("GET", consultaPeriodo, alumno), 200, "alumno ve calendario publicado");
   verificar(await llamar("GET", consultaPeriodo, docente), 200, "docente ve calendario publicado");
   const vigente = verificar(await llamar("GET", "/calendario", alumno), 200, "lectura del periodo vigente");
@@ -146,7 +149,38 @@ try {
     assert.equal(actual.periodo, esperado);
   }
 
-  console.log("C. Ventanas de registro, asignación y evaluación");
+  console.log("C. Corrección de etapas futuras");
+  const anterior = publicado.actividades[4];
+  const nuevaFecha = publicado.actividades[5].inicio;
+  const correccion = { inicio: nuevaFecha, fin: nuevaFecha, nota: "Horario actualizado" };
+  for (const [rol, token] of Object.entries({ auxiliar, consulta, docente, alumno })) {
+    verificar(await corregir("evaluacion_1", correccion, token), 403, `${rol} no corrige`);
+  }
+  verificar(await corregir("registro", correccion), 409, "registro ya iniciado", /ya inició/);
+  verificar(await corregir("evaluacion_1", { inicio: hoy, fin: hoy }), 400, "nuevo inicio hoy", /posterior a hoy/);
+  verificar(
+    await corregir("evaluacion_1", { ...correccion, fin: publicado.actividades[6].inicio }),
+    400, "fin incoherente con la etapa siguiente", /etapa anterior/,
+  );
+  const corregido = verificar(await corregir("evaluacion_1", correccion), 200, "corregir etapa futura");
+  assert.deepEqual(corregido.actividades[4], { ...anterior, ...correccion });
+  assert.equal(corregido.publicado_en, publicado.publicado_en);
+  const lectura = verificar(await llamar("GET", consultaPeriodo, alumno), 200, "alumno ve la corrección");
+  assert.deepEqual(lectura.actividades[4], corregido.actividades[4]);
+  const correccionAudit = await fila(
+    "SELECT usuario_id, entidad_id, detalle FROM bitacora WHERE accion = 'corregir_calendario' AND detalle->>'periodo' = $1",
+    [periodo],
+  );
+  assert.equal(correccionAudit.usuario_id, publicado.publicado_por);
+  assert.equal(correccionAudit.entidad_id, anterior.id);
+  assert.deepEqual(correccionAudit.detalle, {
+    periodo,
+    etapa: "evaluacion_1",
+    anterior: { inicio: anterior.inicio, fin: anterior.fin, nota: anterior.nota },
+    nuevo: correccion,
+  });
+
+  console.log("D. Ventanas de registro, asignación y evaluación");
   const director = await idDe("roberto.mendoza@ipn.mx");
   function registrar(base) {
     const form = new FormData();

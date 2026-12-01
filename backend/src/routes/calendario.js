@@ -152,4 +152,51 @@ router.post("/:periodo/publicar", requiereRol("catt_ejecutivo"), ruta(async (req
   return res.json(resultado);
 }));
 
+router.patch("/:periodo/etapas/:etapa", requiereRol("catt_ejecutivo"), ruta(async (req, res) => {
+  const periodo = req.params.periodo.trim();
+  const { etapa } = req.params;
+  if (!FORMATO_PERIODO.test(periodo)) return res.status(400).json({ error: ERROR_PERIODO });
+  if (!ETAPAS.includes(etapa)) return res.status(400).json({ error: "La etapa está fuera del catálogo" });
+  const { inicio, fin, nota } = req.body ?? {};
+
+  const resultado = await enTransaccion(async (client) => {
+    const encabezado = await bloquearCalendario(client, periodo);
+    if (!encabezado?.publicado_en) {
+      return { status: 409, error: "El calendario no está publicado. Usa PUT para guardar el borrador" };
+    }
+
+    const { rows: [actividad] } = await client.query(
+      "SELECT id FROM calendario_actividades WHERE periodo = $1 AND etapa = $2 FOR UPDATE",
+      [periodo, etapa],
+    );
+    if (!actividad) return { status: 404, error: "La etapa no existe en este calendario" };
+
+    const calendario = await obtenerCalendario(client, periodo, true);
+    const hoy = hoyCatt();
+    const actual = calendario.actividades.find(({ id }) => id === actividad.id);
+    if (actual.inicio <= hoy) return { status: 409, error: "La etapa ya inició y no se puede corregir" };
+
+    const nueva = { etapa, inicio, fin, nota: nota === undefined ? actual.nota : nota };
+    const actividades = calendario.actividades.map((item) => item.id === actual.id ? nueva : item);
+    const error = validarActividades(actividades);
+    if (error) return { status: 400, error };
+    if (inicio <= hoy) return { status: 400, error: "El nuevo inicio debe ser posterior a hoy" };
+
+    nueva.nota = nueva.nota?.trim() || null;
+    await client.query(
+      "UPDATE calendario_actividades SET inicio = $1, fin = $2, nota = $3 WHERE id = $4",
+      [inicio, fin, nueva.nota, actual.id],
+    );
+    await registrarBitacora(client, req.usuario.id, "corregir_calendario", "calendario_actividades", actual.id, {
+      periodo,
+      etapa,
+      anterior: { inicio: actual.inicio, fin: actual.fin, nota: actual.nota },
+      nuevo: { inicio, fin, nota: nueva.nota },
+    });
+    return obtenerCalendario(client, periodo, true);
+  });
+  if (resultado.error) return res.status(resultado.status).json({ error: resultado.error });
+  return res.json(resultado);
+}));
+
 export default router;
