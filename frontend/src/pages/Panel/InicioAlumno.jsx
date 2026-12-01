@@ -6,42 +6,111 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { IconoCuenta, IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { formatearFecha } from "../../lib/fechas";
+import { integrantesDe } from "../../lib/integrantes";
+import { ETIQUETA_SEGUNDA_EVALUACION, estadoDe } from "../Protocolo/estados";
+import { claseBotonPrimario, claseBotonSecundario } from "../Protocolo/estilos";
 
-// Home del alumno: a diferencia del Inicio genérico (accesos rápidos por
-// rol), aquí el centro es lo único que de verdad le importa hoy a un alumno:
-// el estado de su elegibilidad para TT. Vive aparte de Panel/Inicio.jsx para
-// no mezclar el caso "personal CATT con estadísticas" con este.
+// Home del alumno: muestra en primer plano la etapa real en la que está hoy
+// (elegibilidad si aún no tiene protocolo, o el estado de su protocolo y la
+// única acción que le corresponde).
 
-const ESTADOS = {
+const ESTADOS_ELEGIBILIDAD = {
   pendiente: {
     etiqueta: "En revisión",
     variante: "alerta",
     titulo: "Tu solicitud está en revisión",
     texto: "La CATT está revisando tu evidencia. Te avisaremos cuando haya una decisión.",
+    accion: { etiqueta: "Ver elegibilidad", primario: false },
   },
   elegible: {
     etiqueta: "Elegible",
     variante: "exito",
     titulo: "¡Ya eres elegible para continuar!",
-    texto: "Puedes seguir adelante con tu protocolo de Trabajo Terminal.",
+    texto: "Ya puedes registrar tu protocolo de Trabajo Terminal.",
+    accion: { etiqueta: "Registrar protocolo", primario: true },
   },
   no_elegible: {
     etiqueta: "No elegible",
     variante: "peligro",
     titulo: "Todavía no cumples los requisitos",
     texto: "Revisa el motivo y, cuando estés listo, sube evidencia para un periodo posterior.",
+    accion: { etiqueta: "Subir nueva evidencia", primario: false },
   },
 };
 
+function detalleProtocolo(protocolo, soyResponsable) {
+  const segunda = protocolo.ronda === 2 && protocolo.estado === "en_evaluacion";
+  const badge = segunda ? { etiqueta: ETIQUETA_SEGUNDA_EVALUACION, variante: "alerta" } : estadoDe(protocolo.estado);
+  const evaluaron = protocolo.sinodales.filter((s) => s.evaluo).length;
+
+  switch (protocolo.estado) {
+    case "registrado":
+      return {
+        badge,
+        iconoFondo: "bg-sky-100 text-[#1878B6]",
+        texto: "Tu protocolo fue registrado. La CATT lo turnará a una Academia para que se asignen los sinodales.",
+        accion: { etiqueta: "Ver mi protocolo", primario: false },
+      };
+    case "en_evaluacion":
+      return {
+        badge,
+        iconoFondo: "bg-amber-100 text-amber-700",
+        texto: segunda
+          ? "Vuelven a evaluarlo los sinodales que no lo aprobaron. Si vuelve a salir no aprobado, causará baja."
+          : "Los sinodales lo están evaluando. Aquí verás el dictamen cuando haya uno.",
+        progreso:
+          protocolo.sinodales.length > 0
+            ? `${evaluaron} de ${protocolo.sinodales.length} sinodales han entregado su evaluación.`
+            : null,
+        accion: { etiqueta: "Ver mi protocolo", primario: false },
+      };
+    case "aprobado":
+      return {
+        badge,
+        iconoFondo: "bg-emerald-100 text-emerald-700",
+        texto: "Los 3 sinodales lo aprobaron. Puedes continuar con tu Trabajo Terminal.",
+        accion: { etiqueta: "Ver mi protocolo", primario: false },
+      };
+    case "no_aprobado":
+      return {
+        badge,
+        iconoFondo: "bg-red-100 text-red-700",
+        texto: soyResponsable
+          ? "Al menos un sinodal no lo aprobó. Tienes una única oportunidad para corregirlo y reenviarlo."
+          : `Al menos un sinodal no lo aprobó. Esperando a que ${protocolo.alumno.nombre} corrija y reenvíe.`,
+        accion: soyResponsable
+          ? { etiqueta: "Corregir y reenviar", primario: true }
+          : { etiqueta: "Ver observaciones", primario: false },
+      };
+    case "baja":
+      return {
+        badge,
+        iconoFondo: "bg-red-100 text-red-700",
+        texto: "Tu protocolo causó baja. Consulta con la CATT los siguientes pasos.",
+        accion: { etiqueta: "Ver mi protocolo", primario: false },
+      };
+    default:
+      return {
+        badge,
+        iconoFondo: "bg-slate-100 text-slate-600",
+        texto: "Consulta el estado actual de tu protocolo.",
+        accion: { etiqueta: "Ver mi protocolo", primario: false },
+      };
+  }
+}
+
 export default function InicioAlumno({ usuario }) {
   const [historial, setHistorial] = useState(null);
+  const [protocolos, setProtocolos] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
 
   useEffect(() => {
     let vivo = true;
-    api("/api/elegibilidad/mi")
-      .then((data) => {
-        if (vivo) setHistorial(Array.isArray(data) ? data : []);
+    Promise.all([api("/api/elegibilidad/mi"), api("/api/protocolos/mio")])
+      .then(([eleg, prots]) => {
+        if (!vivo) return;
+        setHistorial(Array.isArray(eleg) ? eleg : []);
+        setProtocolos(Array.isArray(prots) ? prots : []);
       })
       .catch((e) => {
         if (vivo) setErrorCarga(e.message);
@@ -51,8 +120,13 @@ export default function InicioAlumno({ usuario }) {
     };
   }, []);
 
+  const cargando = !errorCarga && (historial === null || protocolos === null);
   const ultimo = historial?.[0] ?? null;
-  const estado = ultimo ? ESTADOS[ultimo.estado] : null;
+  const estadoEleg = ultimo ? ESTADOS_ELEGIBILIDAD[ultimo.estado] : null;
+  const protocolo = protocolos?.[0] ?? null;
+  const soyResponsable = protocolo ? protocolo.alumno.id === usuario.id : false;
+  const esEquipo = protocolo ? integrantesDe(protocolo).length > 1 : false;
+  const infoProtocolo = protocolo ? detalleProtocolo(protocolo, soyResponsable) : null;
 
   return (
     <div className="space-y-6">
@@ -62,9 +136,9 @@ export default function InicioAlumno({ usuario }) {
         descripcion={`${usuario.boleta ? `Boleta ${usuario.boleta} · ` : ""}Tu espacio de seguimiento para Trabajo Terminal.`}
       />
 
-      <section aria-labelledby="inicio-elegibilidad">
-        <h2 id="inicio-elegibilidad" className="mb-3 text-base font-bold text-[#102D4B]">
-          Elegibilidad para Trabajo Terminal
+      <section aria-labelledby="inicio-estado">
+        <h2 id="inicio-estado" className="mb-3 text-base font-bold text-[#102D4B]">
+          {protocolo ? "Mi protocolo de Trabajo Terminal" : "Elegibilidad para Trabajo Terminal"}
         </h2>
 
         {errorCarga && (
@@ -73,16 +147,54 @@ export default function InicioAlumno({ usuario }) {
           </p>
         )}
 
-        {!errorCarga && historial === null && <Esqueleto className="h-32 w-full !rounded-[20px]" />}
+        {cargando && <Esqueleto className="h-32 w-full !rounded-[20px]" />}
 
-        {!errorCarga && historial !== null && !ultimo && (
+        {!errorCarga && !cargando && protocolo && infoProtocolo && (
+          <div className="rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 flex-1 items-start gap-4">
+                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${infoProtocolo.iconoFondo}`}>
+                  <IconoDocumento className="h-6 w-6" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-slate-800">{protocolo.titulo}</p>
+                    <Etiqueta variante={infoProtocolo.badge.variante}>{infoProtocolo.badge.etiqueta}</Etiqueta>
+                  </div>
+                  <p className="mt-1 max-w-xl text-sm text-slate-600">{infoProtocolo.texto}</p>
+                  {infoProtocolo.progreso && (
+                    <p className="mt-1 text-xs font-medium text-slate-600">{infoProtocolo.progreso}</p>
+                  )}
+                  {esEquipo && !soyResponsable && (
+                    <p className="mt-2 text-xs text-slate-600">
+                      <span className="font-semibold">Responsable del equipo: </span>
+                      {protocolo.alumno.nombre}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Link
+                to="/panel/protocolo"
+                className={`inline-flex shrink-0 items-center ${
+                  infoProtocolo.accion.primario ? claseBotonPrimario : claseBotonSecundario
+                }`}
+              >
+                {infoProtocolo.accion.etiqueta}
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {!errorCarga && !cargando && !protocolo && !ultimo && (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-sky-100 bg-sky-50/60 p-6">
             <div className="flex items-start gap-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-[#1878B6]">
                 <IconoDocumento className="h-6 w-6" />
               </span>
               <div>
-                <p className="font-bold text-slate-800">{usuario.procedencia === "externa" ? "Aún no has subido tu carta de participación" : "Aún no has subido tu kárdex"}</p>
+                <p className="font-bold text-slate-800">
+                  {usuario.procedencia === "externa" ? "Aún no has subido tu carta de participación" : "Aún no has subido tu kárdex"}
+                </p>
                 <p className="mt-1 max-w-md text-sm text-slate-600">
                   {usuario.procedencia === "externa"
                     ? "Sube la carta que te dio tu escuela para que la CATT valide tu participación."
@@ -90,34 +202,33 @@ export default function InicioAlumno({ usuario }) {
                 </p>
               </div>
             </div>
-            <Link
-              to="/panel/protocolo"
-              className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-[#1878B6] px-5 text-sm font-bold text-white shadow-md transition hover:bg-[#0F5C8C] hover:shadow-lg"
-            >
+            <Link to="/panel/protocolo" className={`inline-flex shrink-0 items-center ${claseBotonPrimario}`}>
               Subir evidencia
             </Link>
           </div>
         )}
 
-        {!errorCarga && ultimo && (
+        {!errorCarga && !cargando && !protocolo && ultimo && estadoEleg && (
           <div className="rounded-[20px] border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-start gap-4">
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-                  ultimo.estado === "elegible"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : ultimo.estado === "no_elegible"
-                      ? "bg-red-100 text-red-700"
-                      : "bg-amber-100 text-amber-700"
-                }`}>
+                <span
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+                    ultimo.estado === "elegible"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : ultimo.estado === "no_elegible"
+                        ? "bg-red-100 text-red-700"
+                        : "bg-amber-100 text-amber-700"
+                  }`}
+                >
                   <IconoDocumento className="h-6 w-6" />
                 </span>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-bold text-slate-800">{estado.titulo}</p>
-                    <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+                    <p className="font-bold text-slate-800">{estadoEleg.titulo}</p>
+                    <Etiqueta variante={estadoEleg.variante}>{estadoEleg.etiqueta}</Etiqueta>
                   </div>
-                  <p className="mt-1 max-w-md text-sm text-slate-600">{estado.texto}</p>
+                  <p className="mt-1 max-w-md text-sm text-slate-600">{estadoEleg.texto}</p>
                   <p className="mt-2 text-xs text-slate-600">
                     Periodo {ultimo.periodo} · Enviado el {formatearFecha(ultimo.creado_en)}
                   </p>
@@ -129,14 +240,14 @@ export default function InicioAlumno({ usuario }) {
                   )}
                 </div>
               </div>
-              {ultimo.estado === "no_elegible" && (
-                <Link
-                  to="/panel/protocolo"
-                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  Subir nueva evidencia
-                </Link>
-              )}
+              <Link
+                to="/panel/protocolo"
+                className={`inline-flex shrink-0 items-center ${
+                  estadoEleg.accion.primario ? claseBotonPrimario : claseBotonSecundario
+                }`}
+              >
+                {estadoEleg.accion.etiqueta}
+              </Link>
             </div>
           </div>
         )}
@@ -162,7 +273,9 @@ export default function InicioAlumno({ usuario }) {
                 <span className="h-1.5 w-1.5 rotate-45 border-r-2 border-t-2" />
               </span>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-white">Sube tu evidencia y revisa el estado de tu elegibilidad</p>
+            <p className="mt-2 text-xs leading-relaxed text-white">
+              Estado, registro, dictamen y trámites de tu protocolo
+            </p>
           </Link>
 
           <Link
