@@ -5,7 +5,7 @@ export const claseLabel = "mb-2 block text-sm font-semibold text-slate-800";
 
 export const claseArchivo = `${claseInput} px-3 py-2.5 file:mb-2 file:block file:rounded-full file:border-0 file:bg-blue-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700 sm:file:mb-0 sm:file:mr-3 sm:file:inline-block`;
 
-const claseFoco = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+export const claseFoco = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
 export const claseBotonSecundario = `min-h-10 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 ${claseFoco}`;
 

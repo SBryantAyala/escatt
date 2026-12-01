@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { IconoDocumento } from "../../components/iconos";
@@ -17,9 +18,12 @@ import { MarcaRonda, ObservacionesAnteriores, Versiones } from "./Rondas";
 // `encabezado={false}` la deja sin título cuando vive dentro de las pestañas
 // de "Mis protocolos" (VistaDocente); `onCargado` le avisa la lista actual.
 
-export default function VistaDirector({ encabezado = true, onCargado }) {
+export default function VistaDirector({ encabezado = true, activo = true, onCargado }) {
+  const [params] = useSearchParams();
+  const protocoloObjetivo = Number(params.get("protocolo")) || null;
   const [protocolos, setProtocolos] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
+  const [resaltado, setResaltado] = useState(null);
 
   const cargar = useCallback(() => {
     setErrorCarga(null);
@@ -35,6 +39,18 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
   useEffect(() => {
     if (protocolos) onCargado?.(protocolos);
   }, [protocolos, onCargado]);
+
+  useEffect(() => {
+    if (!activo || !protocolos || !protocoloObjetivo) return undefined;
+    if (!protocolos.some((p) => p.id === protocoloObjetivo)) return undefined;
+    const el = document.getElementById(`protocolo-dirijo-${protocoloObjetivo}`);
+    if (!el) return undefined;
+    const reducir = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    el.scrollIntoView({ behavior: reducir ? "auto" : "smooth", block: "center" });
+    setResaltado(protocoloObjetivo);
+    const timer = setTimeout(() => setResaltado(null), 2600);
+    return () => clearTimeout(timer);
+  }, [activo, protocolos, protocoloObjetivo]);
 
   return (
     <div className="min-w-0">
@@ -80,7 +96,13 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
             const estado = estadoDe(p.estado);
             const otros = p.directores.length > 1 ? p.directores.map(nombreDirector).join(" · ") : null;
             return (
-              <li key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+              <li
+                key={p.id}
+                id={`protocolo-dirijo-${p.id}`}
+                className={`rounded-2xl border bg-white p-4 transition motion-reduce:transition-none ${
+                  resaltado === p.id ? "border-[#1878B6] ring-2 ring-[#1878B6] ring-offset-2" : "border-slate-200"
+                }`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-800">{p.titulo}</p>
