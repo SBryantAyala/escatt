@@ -308,7 +308,7 @@ export default function InicioDocente({ usuario }) {
         </section>
       </div>
 
-      <p className="text-center text-xs text-slate-400">
+      <p className="text-center text-xs text-slate-600">
         Trabajo Terminal y Presentaciones estarán disponibles en un próximo sprint.
       </p>
     </div>

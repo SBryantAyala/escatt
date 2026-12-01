@@ -75,7 +75,7 @@ export default function Pestanas({ pestanas, activa, onCambiar, idBase = "pestan
           >
             {p.etiqueta}
             {p.contador != null && (
-              <span className={esActiva ? "ml-1 text-white/80" : "ml-1 text-slate-400"}>
+              <span className={esActiva ? "ml-1 text-white/80" : "ml-1 text-slate-600"}>
                 ({p.contador})
               </span>
             )}

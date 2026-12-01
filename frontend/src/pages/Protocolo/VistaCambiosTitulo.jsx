@@ -275,7 +275,7 @@ export default function VistaCambiosTitulo({ actor }) {
       )}
 
       {solicitudes && solicitudes.length === 0 && (
-        <p className="mt-6 text-sm text-slate-400">No hay solicitudes de cambio de título.</p>
+        <p className="mt-6 text-sm text-slate-600">No hay solicitudes de cambio de título.</p>
       )}
 
       {/* Resolver una solicitud cambia el título, el estado y las evaluaciones

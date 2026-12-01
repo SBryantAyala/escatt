@@ -254,7 +254,7 @@ export default function VistaCambiosDirector({ actor }) {
       )}
 
       {solicitudes && solicitudes.length === 0 && (
-        <p className="mt-6 text-sm text-slate-400">No hay solicitudes de cambio de director.</p>
+        <p className="mt-6 text-sm text-slate-600">No hay solicitudes de cambio de director.</p>
       )}
 
       {solicitudes && solicitudes.length > 0 && (

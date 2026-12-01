@@ -128,7 +128,7 @@ export default function VistaValidacion({ actor }) {
       )}
 
       {registros && registros.length === 0 && (
-        <p className="mt-6 text-sm text-slate-400">No hay solicitudes en este filtro.</p>
+        <p className="mt-6 text-sm text-slate-600">No hay solicitudes en este filtro.</p>
       )}
 
       {registros && registros.length > 0 && (

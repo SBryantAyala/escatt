@@ -161,7 +161,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
       )}
 
       {historial && historial.length === 0 && (
-        <p className="mt-4 text-sm text-slate-400">Todavía no has subido ninguna evidencia.</p>
+        <p className="mt-4 text-sm text-slate-600">Todavía no has subido ninguna evidencia.</p>
       )}
 
       {historial && historial.length > 0 && (
