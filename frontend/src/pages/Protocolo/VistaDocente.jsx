@@ -41,7 +41,7 @@ export default function VistaDocente({ actor }) {
         </span>
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Mis protocolos</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             Evalúa los protocolos que te asignaron, da seguimiento a los que diriges{presidente ? " y asigna sinodales en tu Academia" : ""}
           </p>
         </div>
@@ -55,7 +55,7 @@ export default function VistaDocente({ actor }) {
           aria-labelledby="mis-protocolos-tab-evaluar"
           hidden={activa !== "evaluar"}
         >
-          <VistaSinodal encabezado={false} onCargado={setPorEvaluar} />
+          <VistaSinodal encabezado={false} activo={activa === "evaluar"} onCargado={setPorEvaluar} />
         </div>
         <div
           role="tabpanel"
@@ -63,7 +63,7 @@ export default function VistaDocente({ actor }) {
           aria-labelledby="mis-protocolos-tab-dirijo"
           hidden={activa !== "dirijo"}
         >
-          <VistaDirector encabezado={false} onCargado={setDirigidos} />
+          <VistaDirector encabezado={false} activo={activa === "dirijo"} onCargado={setDirigidos} />
         </div>
         {presidente && (
           <div

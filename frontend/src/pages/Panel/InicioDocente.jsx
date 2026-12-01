@@ -10,6 +10,7 @@ import { api } from "../../lib/api";
 import { resumenIntegrantes } from "../../lib/integrantes";
 import { etiquetaRolPrincipal, tieneRol } from "../../lib/roles";
 import { ESTADOS_PROTOCOLO, estadoDe } from "../Protocolo/estados";
+import { claseBotonPrimario, claseBotonSecundario, claseFoco } from "../Protocolo/estilos";
 
 // Home del docente (y del Presidente de Academia sin funciones de la CATT).
 // No es un dashboard administrativo: el centro es lo que tiene que hacer hoy
@@ -60,7 +61,7 @@ function EnlaceVerTodo({ to, children }) {
   return (
     <Link
       to={to}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[#1878B6] transition hover:bg-sky-50"
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[#1878B6] transition hover:bg-sky-50 ${claseFoco}`}
     >
       {children}
       <span aria-hidden="true" className="h-1.5 w-1.5 rotate-45 border-r-2 border-t-2 border-current" />
@@ -68,14 +69,15 @@ function EnlaceVerTodo({ to, children }) {
   );
 }
 
-function Pendientes({ porEvaluar }) {
+function Pendientes({ porEvaluar, dirigidos }) {
   if (porEvaluar.error) return <AvisoError texto={`No se pudieron cargar tus evaluaciones. ${porEvaluar.error}`} />;
   if (!porEvaluar.datos) return <Esqueleto className="h-28 w-full !rounded-[20px]" />;
 
   const asignados = porEvaluar.datos;
   const pendientes = asignados.filter((p) => !p.mi_evaluacion && p.estado === "en_evaluacion");
+  const alertasDirigidos = (dirigidos.datos ?? []).filter((p) => p.estado === "no_aprobado" || p.estado === "baja");
 
-  if (pendientes.length === 0) {
+  if (pendientes.length === 0 && alertasDirigidos.length === 0) {
     return (
       <div className="flex items-start gap-4 rounded-[20px] border border-emerald-100 bg-emerald-50/60 p-5">
         <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
@@ -96,38 +98,77 @@ function Pendientes({ porEvaluar }) {
   const visibles = pendientes.slice(0, MAX_PENDIENTES);
   return (
     <div className="space-y-3">
-      <ul className="space-y-3">
-        {visibles.map((p) => (
-          <li
-            key={p.id}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-amber-200 bg-white p-4 shadow-sm sm:p-5"
-          >
-            <div className="flex min-w-0 flex-1 basis-72 items-start gap-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-                <IconoDocumento className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-bold text-slate-800">{p.titulo}</p>
-                <p className="mt-1 text-sm text-slate-600">{resumenIntegrantes(p, ["carrera"])}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Eres sinodal · {p.sinodales.filter((s) => s.evaluo).length} de {p.sinodales.length} evaluaciones
-                  entregadas
-                </p>
-              </div>
-            </div>
-            <Link
-              to="/panel/protocolo?tab=evaluar"
-              className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[#1878B6] px-5 text-sm font-bold text-white shadow-md transition hover:bg-[#0F5C8C]"
+      {visibles.length > 0 && (
+        <ul className="space-y-3">
+          {visibles.map((p) => (
+            <li
+              key={p.id}
+              className="flex flex-col items-start justify-between gap-4 rounded-[20px] border border-amber-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
             >
-              Evaluar
-            </Link>
-          </li>
-        ))}
-      </ul>
+              <div className="flex min-w-0 flex-1 items-start gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                  <IconoDocumento className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-800">{p.titulo}</p>
+                  <p className="mt-1 text-sm text-slate-600">{resumenIntegrantes(p, ["carrera"])}</p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Eres sinodal · {p.sinodales.filter((s) => s.evaluo).length} de {p.sinodales.length} evaluaciones
+                    entregadas
+                  </p>
+                </div>
+              </div>
+              <Link
+                to={`/panel/protocolo?tab=evaluar&protocolo=${p.id}`}
+                className={`inline-flex shrink-0 items-center shadow-md ${claseBotonPrimario}`}
+              >
+                Evaluar
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {pendientes.length > visibles.length && (
         <EnlaceVerTodo to="/panel/protocolo?tab=evaluar">
           Ver las {pendientes.length} evaluaciones pendientes
         </EnlaceVerTodo>
+      )}
+      {alertasDirigidos.length > 0 && (
+        <ul className="space-y-3">
+          {alertasDirigidos.map((p) => {
+            const estado = estadoDe(p.estado);
+            return (
+              <li
+                key={`dir-${p.id}`}
+                className="flex flex-col items-start justify-between gap-4 rounded-[20px] border border-red-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5"
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-100 text-red-700">
+                    <IconoDocumento className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-slate-800">{p.titulo}</p>
+                      <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">{resumenIntegrantes(p, ["carrera"])}</p>
+                    <p className="mt-1 text-xs font-medium text-red-700">
+                      {p.estado === "no_aprobado"
+                        ? "Eres director · Tu alumno debe corregir y reenviar el protocolo."
+                        : "Eres director · El protocolo causó baja; orienta a tu alumno sobre los pasos con la CATT."}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to={`/panel/protocolo?tab=dirijo&protocolo=${p.id}`}
+                  className={`inline-flex shrink-0 items-center ${claseBotonSecundario}`}
+                >
+                  Ver observaciones
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
@@ -171,14 +212,19 @@ function Dirigidos({ dirigidos }) {
         {lista.slice(0, MAX_DIRIGIDOS).map((p) => {
           const estado = estadoDe(p.estado);
           return (
-            <li key={p.id} className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-800">{p.titulo}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{resumenIntegrantes(p, ["boleta"])}</p>
-              </div>
-              <Etiqueta variante={estado.variante} className="shrink-0">
-                {estado.etiqueta}
-              </Etiqueta>
+            <li key={p.id}>
+              <Link
+                to={`/panel/protocolo?tab=dirijo&protocolo=${p.id}`}
+                className={`flex items-start justify-between gap-3 px-4 py-3.5 transition hover:bg-sky-50/60 sm:px-5 ${claseFoco}`}
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-800">{p.titulo}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">{resumenIntegrantes(p, ["boleta"])}</p>
+                </div>
+                <Etiqueta variante={estado.variante} className="shrink-0">
+                  {estado.etiqueta}
+                </Etiqueta>
+              </Link>
             </li>
           );
         })}
@@ -239,7 +285,7 @@ function MiAcademia({ usuario, academias, turnados, esPresidente }) {
 
         {esPresidente && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Protocolos turnados</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Protocolos turnados</p>
             {turnados.error ? (
               <p className="mt-2 text-sm text-red-700">No se pudieron cargar. {turnados.error}</p>
             ) : !turnados.datos ? (
@@ -248,7 +294,7 @@ function MiAcademia({ usuario, academias, turnados, esPresidente }) {
               <dl className="mt-2 grid grid-cols-3 gap-2">
                 {resumenPresidente.map((r) => (
                   <div key={r.etiqueta} className="flex flex-col-reverse justify-end rounded-xl bg-slate-50 px-3 py-2.5">
-                    <dt className="mt-0.5 text-xs leading-snug text-slate-500">{r.etiqueta}</dt>
+                    <dt className="mt-0.5 text-xs leading-snug text-slate-600">{r.etiqueta}</dt>
                     <dd className="text-xl font-bold tabular-nums text-slate-800">{r.valor}</dd>
                   </div>
                 ))}
@@ -286,7 +332,7 @@ export default function InicioDocente({ usuario }) {
           id="inicio-pendientes"
           extra={
             asignados.length > 0 && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-600">
                 Entregaste {entregadas} de {asignados.length} {asignados.length === 1 ? "evaluación" : "evaluaciones"}
               </span>
             )
@@ -294,7 +340,7 @@ export default function InicioDocente({ usuario }) {
         >
           Requiere tu atención
         </TituloSeccion>
-        <Pendientes porEvaluar={porEvaluar} />
+        <Pendientes porEvaluar={porEvaluar} dirigidos={dirigidos} />
       </section>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
