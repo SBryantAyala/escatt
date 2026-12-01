@@ -2,6 +2,7 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { descargarArchivo } from "../../lib/api";
 import { formatearFecha } from "../../lib/fechas";
+import { ETIQUETA_SEGUNDA_EVALUACION } from "./estados";
 import { claseBotonSecundario } from "./estilos";
 
 // Piezas de HU-23 (corregir y reenviar): la marca de segunda evaluación, las
@@ -16,7 +17,7 @@ export function MarcaRonda({ protocolo, className = "" }) {
   if (protocolo?.ronda !== 2) return null;
   return (
     <Etiqueta variante="info" className={className}>
-      2ª evaluación
+      {ETIQUETA_SEGUNDA_EVALUACION}
     </Etiqueta>
   );
 }

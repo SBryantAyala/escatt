@@ -5,7 +5,7 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
-import { nombreDirector } from "../../lib/directores";
+import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { claseBotonPrimario, claseBotonSecundario, claseInput } from "./estilos";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
@@ -92,7 +92,9 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
           <p className="font-semibold text-slate-800">{protocolo.titulo}</p>
           <Integrantes protocolo={protocolo} className="mt-1" />
           {protocolo.directores.length > 0 && (
-            <p className="mt-1 text-xs text-slate-500">Dirige: {protocolo.directores.map(nombreDirector).join(" · ")}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {etiquetaDirectores(protocolo.directores)} {protocolo.directores.map(nombreDirector).join(" · ")}
+            </p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">

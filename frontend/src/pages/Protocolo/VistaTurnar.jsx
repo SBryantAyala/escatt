@@ -4,7 +4,7 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
-import { nombreDirector } from "../../lib/directores";
+import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { claseBotonPrimarioBase, claseBotonSecundario, claseInput } from "./estilos";
 import Integrantes from "./Integrantes";
 import { formatearFecha } from "../../lib/fechas";
@@ -42,7 +42,9 @@ function TarjetaTurno({ protocolo, academias, onTurnado }) {
           <Integrantes protocolo={protocolo} className="mt-1" />
           <p className="mt-1 text-xs text-slate-500">
             Registrado el {formatearFecha(protocolo.creado_en)}
-            {protocolo.directores.length > 0 ? ` · Dirige: ${protocolo.directores.map(nombreDirector).join(" · ")}` : ""}
+            {protocolo.directores.length > 0
+              ? ` · ${etiquetaDirectores(protocolo.directores)} ${protocolo.directores.map(nombreDirector).join(" · ")}`
+              : ""}
           </p>
         </div>
         {turnado && <Etiqueta variante="info">{protocolo.academia.nombre}</Etiqueta>}

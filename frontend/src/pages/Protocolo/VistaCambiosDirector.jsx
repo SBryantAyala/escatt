@@ -12,7 +12,7 @@ import { claseBotonPrimarioBase, claseBotonSecundario } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 const ESTADOS = {
-  pendiente: { etiqueta: "Pendiente", variante: "alerta" },
+  pendiente: { etiqueta: "En revisión", variante: "alerta" },
   aprobada: { etiqueta: "Aprobada", variante: "exito" },
   rechazada: { etiqueta: "Rechazada", variante: "peligro" },
 };

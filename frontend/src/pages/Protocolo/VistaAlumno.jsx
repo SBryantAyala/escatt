@@ -144,7 +144,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
         </button>
       </form>
 
-      <h3 className="mt-8 text-base font-bold text-slate-800">Mis solicitudes</h3>
+      <h3 className="mt-8 text-base font-bold text-slate-800">Historial de elegibilidad</h3>
 
       {errorCarga && (
         <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

@@ -8,4 +8,6 @@ export const ESTADOS_PROTOCOLO = {
   baja: { etiqueta: "Baja", variante: "peligro" },
 };
 
+export const ETIQUETA_SEGUNDA_EVALUACION = "2ª evaluación";
+
 export const estadoDe = (clave) => ESTADOS_PROTOCOLO[clave] ?? { etiqueta: clave, variante: "neutro" };
