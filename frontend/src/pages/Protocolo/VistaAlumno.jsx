@@ -208,7 +208,13 @@ export default function VistaAlumno({ actor, onEnviado }) {
             <IconoDocumento className="h-5 w-5" />
           </span>
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <h2 className={claseTituloSecundario}>Elegibilidad para Trabajo Terminal</h2>
+            <h2
+            id="elegibilidad-tt"
+            tabIndex={-1}
+            className={`${claseTituloSecundario} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500`}
+          >
+            Elegibilidad para Trabajo Terminal
+          </h2>
             <Etiqueta variante={ESTADOS.elegible.variante}>
               {ESTADOS.elegible.etiqueta} · {ultima.periodo}
             </Etiqueta>
@@ -229,7 +235,13 @@ export default function VistaAlumno({ actor, onEnviado }) {
           <IconoDocumento className="h-5 w-5" />
         </span>
         <div>
-          <h2 className={claseTituloSecundario}>Elegibilidad para Trabajo Terminal</h2>
+          <h2
+            id="elegibilidad-tt"
+            tabIndex={-1}
+            className={`${claseTituloSecundario} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500`}
+          >
+            Elegibilidad para Trabajo Terminal
+          </h2>
           <p className="mt-1 text-sm text-slate-600">Sube tu evidencia y revisa el estado de tu solicitud</p>
         </div>
       </div>

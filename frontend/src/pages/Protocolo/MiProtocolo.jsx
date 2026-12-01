@@ -74,12 +74,26 @@ function irA(id) {
 // Qué sigue: una frase y, como máximo, una acción.
 // ---------------------------------------------------------------------------
 
-function siguientePaso(protocolo, soyResponsable) {
+function siguientePaso(protocolo, soyResponsable, estadoElegibilidad) {
   if (!protocolo) {
-    return { texto: "Registra tu protocolo.", accion: { etiqueta: "Ir al registro", destino: "registro-protocolo" } };
+    if (estadoElegibilidad === "elegible") {
+      return { texto: "Registra tu protocolo.", accion: { etiqueta: "Ir al registro", destino: "registro-protocolo" } };
+    }
+    if (estadoElegibilidad === "pendiente") {
+      return {
+        texto: "Tu elegibilidad está en revisión. Espera la respuesta de la CATT para registrar tu protocolo.",
+      };
+    }
+    return {
+      texto: "Sube tu evidencia de elegibilidad para poder registrar tu protocolo.",
+      accion: { etiqueta: "Ir a elegibilidad", destino: "elegibilidad-tt" },
+    };
   }
   switch (protocolo.estado) {
     case "registrado":
+      return {
+        texto: "Tu protocolo fue registrado. La CATT lo turnará a una Academia; no tienes que hacer nada por ahora.",
+      };
     case "en_evaluacion":
       return { texto: "Tu protocolo está en evaluación. No tienes que hacer nada por ahora." };
     case "aprobado":
@@ -99,8 +113,8 @@ function siguientePaso(protocolo, soyResponsable) {
   }
 }
 
-function QueSigue({ protocolo, soyResponsable }) {
-  const paso = siguientePaso(protocolo, soyResponsable);
+function QueSigue({ protocolo, soyResponsable, estadoElegibilidad }) {
+  const paso = siguientePaso(protocolo, soyResponsable, estadoElegibilidad);
   if (!paso) return null;
   return (
     <div
@@ -115,7 +129,7 @@ function QueSigue({ protocolo, soyResponsable }) {
         <p className="mt-1 text-base font-semibold text-slate-900">{paso.texto}</p>
       </div>
       {paso.accion && (
-        <button type="button" onClick={() => irA(paso.accion.destino)} className={`${claseBotonPrimario} ${claseFoco}`}>
+        <button type="button" onClick={() => irA(paso.accion.destino)} className={claseBotonPrimario}>
           {paso.accion.etiqueta}
         </button>
       )}
@@ -124,50 +138,72 @@ function QueSigue({ protocolo, soyResponsable }) {
 }
 
 // ---------------------------------------------------------------------------
-// Línea de avance: Registrado → Evaluación → Dictamen → Corrección → Segunda
-// evaluación. Corrección y segunda evaluación solo se muestran si aplican.
+// Línea de avance: Registrado → Evaluación → Dictamen → Corrección → 2ª
+// evaluación (→ Baja si aplica). En aprobado, todos los pasos aparecen completos.
 // ---------------------------------------------------------------------------
 
 const PASOS = ["Registrado", "Evaluación", "Dictamen", "Corrección", ETIQUETA_SEGUNDA_EVALUACION];
 
-function pasoActual(p) {
-  if (p.estado === "registrado") return 0;
-  if (p.estado === "no_aprobado") return 3;
-  if (p.ronda === 2 || p.estado === "baja") return 4;
-  return p.estado === "en_evaluacion" ? 1 : 2;
+function pasosDe(p) {
+  if (p.estado === "baja") {
+    return [
+      ...PASOS.map((nombre) => ({ nombre, estado: "hecho" })),
+      { nombre: "Baja", estado: "baja" },
+    ];
+  }
+  const lista = p.ronda === 2 || p.estado === "no_aprobado" ? PASOS : PASOS.slice(0, 3);
+  if (p.estado === "aprobado") {
+    return lista.map((nombre) => ({ nombre, estado: "hecho" }));
+  }
+  const actual =
+    p.estado === "registrado"
+      ? 0
+      : p.estado === "no_aprobado"
+        ? 3
+        : p.ronda === 2
+          ? 4
+          : 1;
+  return lista.map((nombre, i) => ({
+    nombre,
+    estado: i < actual ? "hecho" : i === actual ? "actual" : "pendiente",
+  }));
 }
 
 function LineaAvance({ protocolo }) {
-  const actual = pasoActual(protocolo);
-  const pasos = actual >= 3 ? PASOS : PASOS.slice(0, 3);
+  const pasos = pasosDe(protocolo);
   return (
     <ol aria-label="Avance del protocolo" className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm">
-      {pasos.map((nombre, i) => {
-        const estado = i < actual ? "hecho" : i === actual ? "actual" : "pendiente";
-        return (
-          <li key={nombre} className="flex items-center gap-1.5" aria-current={estado === "actual" ? "step" : undefined}>
-            <span
-              className={`inline-flex min-h-8 items-center rounded-full px-3 font-semibold ${
-                estado === "actual"
-                  ? "bg-[#1878B6] text-white"
-                  : estado === "hecho"
-                    ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+      {pasos.map(({ nombre, estado }, i) => (
+        <li
+          key={nombre}
+          className="flex items-center gap-1.5"
+          aria-current={estado === "actual" || estado === "baja" ? "step" : undefined}
+        >
+          <span
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full px-3 font-semibold ${
+              estado === "actual"
+                ? "bg-[#1878B6] text-white"
+                : estado === "hecho"
+                  ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                  : estado === "baja"
+                    ? "bg-red-50 text-red-800 ring-1 ring-red-200"
                     : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {estado === "hecho" && <span aria-hidden="true">✓ </span>}
-              {nombre}
-              {estado === "hecho" && <span className="sr-only"> (completado)</span>}
-              {estado === "actual" && <span className="sr-only"> (paso actual)</span>}
+            }`}
+          >
+            {estado === "hecho" && <span aria-hidden="true">✓</span>}
+            {estado === "baja" && <span aria-hidden="true">✕</span>}
+            {nombre}
+            {estado === "hecho" && <span className="sr-only"> (completado)</span>}
+            {estado === "actual" && <span className="sr-only"> (paso actual)</span>}
+            {estado === "baja" && <span className="sr-only"> (estado final)</span>}
+          </span>
+          {i < pasos.length - 1 && (
+            <span aria-hidden="true" className="text-slate-400">
+              →
             </span>
-            {i < pasos.length - 1 && (
-              <span aria-hidden="true" className="text-slate-400">
-                →
-              </span>
-            )}
-          </li>
-        );
-      })}
+          )}
+        </li>
+      ))}
     </ol>
   );
 }
@@ -312,16 +348,18 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
   const aviso = useAviso();
   const [protocolos, setProtocolos] = useState(null);
   const [solicitudesTitulo, setSolicitudesTitulo] = useState([]);
+  const [estadoElegibilidad, setEstadoElegibilidad] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
   const [confirmarSalir, setConfirmarSalir] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
 
   const cargar = useCallback(() => {
     setErrorCarga(null);
-    Promise.all([api("/api/protocolos/mio"), api("/api/cambios-titulo/mias")])
-      .then(([data, mias]) => {
+    Promise.all([api("/api/protocolos/mio"), api("/api/cambios-titulo/mias"), api("/api/elegibilidad/mi")])
+      .then(([data, mias, elegibilidad]) => {
         setProtocolos(Array.isArray(data) ? data : []);
         setSolicitudesTitulo(Array.isArray(mias) ? mias : []);
+        setEstadoElegibilidad(Array.isArray(elegibilidad) ? (elegibilidad[0]?.estado ?? null) : null);
       })
       .catch((e) => setErrorCarga(e.message));
   }, []);
@@ -345,7 +383,7 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
     return (
       <section aria-labelledby="mi-protocolo" className="min-w-0">
         <EncabezadoMiProtocolo />
-        <QueSigue protocolo={null} soyResponsable={false} />
+        <QueSigue protocolo={null} soyResponsable={false} estadoElegibilidad={estadoElegibilidad} />
       </section>
     );
   }
@@ -418,7 +456,7 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
             <p className="mt-1 text-sm text-slate-600">
               {soyResponsable
                 ? "Eres el responsable: registras el protocolo y envías las solicitudes del equipo."
-                : `El responsable del equipo es ${responsable.nombre}; solo él envía las solicitudes.`}
+                : `${responsable.nombre} es responsable del equipo y quien envía las solicitudes.`}
             </p>
             {puedeSalir && (
               <button
@@ -435,7 +473,11 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
         {actual.observaciones.length > 0 && (
           <div className="mt-4 rounded-xl bg-slate-50 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              {corregible ? "Lo que debes corregir" : "Observaciones de los sinodales"}
+              {corregible
+                ? soyResponsable
+                  ? "Lo que debes corregir"
+                  : "Observaciones para la corrección del equipo"
+                : "Observaciones de los sinodales"}
             </p>
             <ul className="mt-2 space-y-2">
               {(corregible ? actual.observaciones.filter((o) => o.dictamen === "no_aprobado") : actual.observaciones).map(
