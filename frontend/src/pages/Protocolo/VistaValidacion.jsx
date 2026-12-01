@@ -32,7 +32,7 @@ const FILTROS = [
   { id: "todos", etiqueta: "Todos" },
 ];
 
-export default function VistaValidacion({ actor, onContar }) {
+export default function VistaValidacion({ actor, soloLectura = false, onContar }) {
   const aviso = useAviso();
   const puedeValidar = tieneRol(actor, "catt_ejecutivo");
   const puedeCargarPadron = tieneRol(actor, ...ROLES_GESTION);
@@ -96,8 +96,12 @@ export default function VistaValidacion({ actor, onContar }) {
         </span>
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Elegibilidad para Trabajo Terminal</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            {puedeValidar ? "Valida la evidencia que suben los alumnos" : "Consulta de solo lectura"}
+          <p className="mt-1 text-sm text-slate-600">
+            {puedeValidar
+              ? "Valida la evidencia que suben los alumnos"
+              : soloLectura
+                ? "Evidencia enviada por los alumnos para validar su elegibilidad"
+                : "Carga el padrón de boletas y consulta la evidencia que suben los alumnos"}
           </p>
         </div>
       </div>

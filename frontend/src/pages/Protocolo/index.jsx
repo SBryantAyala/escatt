@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { IconoDocumento } from "../../components/iconos";
+import Etiqueta from "../../components/ui/Etiqueta";
 import Pestanas, { usePestanaUrl } from "../../components/ui/Pestanas";
 import SeccionProximamente from "../Panel/SeccionProximamente";
 import { ADMIN_Y_CATT } from "../../routes/secciones";
@@ -25,6 +26,7 @@ const DESCRIPCION_PROXIMAMENTE =
 function VistaPersonal({ actor, esDirector }) {
   const esEjecutivo = tieneRol(actor, "catt_ejecutivo");
   const esPresidente = tieneRol(actor, "presidente_academia");
+  const soloLectura = !tieneRol(actor, "catt_ejecutivo", "catt_auxiliar", "presidente_academia") && !esDirector;
   const [conteos, setConteos] = useState({});
 
   const actualizarConteo = useCallback((id, total) => {
@@ -67,11 +69,16 @@ function VistaPersonal({ actor, esDirector }) {
           <IconoDocumento className="h-6 w-6" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900">Protocolos</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-slate-900">Protocolos</h1>
+            {soloLectura && <Etiqueta variante="neutro">Solo lectura</Etiqueta>}
+          </div>
           <p className="mt-1 text-sm text-slate-600">
-            {esDirector
-              ? "Gestiona los trámites de la CATT y los protocolos en los que participas como docente"
-              : "Gestiona la elegibilidad, el turnado y las solicitudes de cambio de los alumnos"}
+            {soloLectura
+              ? "Consulta de elegibilidad y solicitudes de cambio de los alumnos"
+              : esDirector
+                ? "Gestiona los trámites de la CATT y los protocolos en los que participas como docente"
+                : "Gestiona la elegibilidad, el turnado y las solicitudes de cambio de los alumnos"}
           </p>
         </div>
       </div>
@@ -86,7 +93,7 @@ function VistaPersonal({ actor, esDirector }) {
           hidden={activa !== "elegibilidad"}
           className="pt-6"
         >
-          <VistaValidacion actor={actor} onContar={reportar.elegibilidad} />
+          <VistaValidacion actor={actor} soloLectura={soloLectura} onContar={reportar.elegibilidad} />
         </div>
 
         {esEjecutivo && (
