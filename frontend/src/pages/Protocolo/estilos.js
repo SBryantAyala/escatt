@@ -5,12 +5,12 @@ export const claseLabel = "mb-2 block text-sm font-semibold text-slate-800";
 
 export const claseArchivo = `${claseInput} px-3 py-2.5 file:mr-3 file:rounded-full file:border-0 file:bg-blue-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700`;
 
-export const claseBotonSecundario =
-  "min-h-10 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60";
+const claseFoco = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+
+export const claseBotonSecundario = `min-h-10 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 ${claseFoco}`;
 
 // Botón primario sin tamaño, para los casos que necesitan otro alto o padding.
-export const claseBotonPrimarioBase =
-  "rounded-full bg-[#1878B6] text-sm font-semibold text-white transition hover:bg-[#0F5C8C] disabled:opacity-60";
+export const claseBotonPrimarioBase = `rounded-full bg-[#1878B6] text-sm font-semibold text-white transition hover:bg-[#0F5C8C] disabled:opacity-60 ${claseFoco}`;
 
 export const claseBotonPrimario = `min-h-11 px-5 ${claseBotonPrimarioBase}`;
 

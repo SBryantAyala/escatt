@@ -4,7 +4,15 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
-import { claseBotonPrimarioBase, claseIconoSecundario, claseTituloSecundario } from "./estilos";
+import {
+  claseArchivo,
+  claseBotonPrimarioBase,
+  claseBotonSecundario,
+  claseIconoSecundario,
+  claseInput,
+  claseLabel,
+  claseTituloSecundario,
+} from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 const ESTADOS = {
@@ -17,13 +25,6 @@ const ESTADOS = {
 const ESTADOS_CAMBIABLES = ["registrado", "en_evaluacion", "no_aprobado"];
 const MAX_TITULO = 300;
 const MAX_MOTIVO = 2000;
-
-const claseInput =
-  "min-h-13 w-full min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none transition duration-200 placeholder:font-normal placeholder:text-slate-500 hover:border-blue-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100";
-const claseArchivo = `${claseInput} px-3 py-2.5 file:mr-3 file:rounded-full file:border-0 file:bg-blue-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700`;
-const claseLabel = "mb-2 block text-sm font-semibold text-slate-800";
-const claseBotonSecundario =
-  "min-h-10 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50";
 
 // Qué le pasa a la evaluación si la CATT aprueba el cambio, según el estado.
 const AVISO_REINICIO = {
@@ -190,7 +191,7 @@ export default function CambioTitulo({ actor }) {
                 />
               </label>
               <label className="block min-w-0">
-                <span className={claseLabel}>Protocolo corregido, opcional (PDF, JPG o PNG)</span>
+                <span className={claseLabel}>Protocolo corregido, opcional (PDF, JPG o PNG, máx. 10 MB)</span>
                 <input
                   ref={protocoloRef}
                   type="file"
@@ -213,7 +214,7 @@ export default function CambioTitulo({ actor }) {
 
       {solicitudes.length > 0 && (
         <div className="mt-8">
-          <h3 className="text-base font-bold text-slate-800">Mis solicitudes de cambio de título</h3>
+          <h3 className="text-base font-bold text-slate-800">Historial de cambios de título</h3>
           <ul className="mt-3 space-y-3">
             {solicitudes.map((s) => {
               const estado = ESTADOS[s.estado];

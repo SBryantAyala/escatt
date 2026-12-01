@@ -235,7 +235,7 @@ export default function CambioDirector({ actor }) {
 
       {solicitudes.length > 0 && (
         <div className="mt-8">
-          <h3 className="text-base font-bold text-slate-800">Mis solicitudes de cambio</h3>
+          <h3 className="text-base font-bold text-slate-800">Historial de cambios de director</h3>
           <ul className="mt-3 space-y-3">
             {solicitudes.map((s) => {
               const estado = ESTADOS[s.estado];

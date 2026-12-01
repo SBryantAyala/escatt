@@ -5,8 +5,9 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
-import { nombreDirector } from "../../lib/directores";
+import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { integrantesDe } from "../../lib/integrantes";
+import { ETIQUETA_SEGUNDA_EVALUACION } from "./estados";
 import Integrantes from "./Integrantes";
 import { claseArchivo, claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel } from "./estilos";
 import { ObservacionesAnteriores, Versiones } from "./Rondas";
@@ -47,7 +48,7 @@ const ESTADOS = {
 
 // Ronda 2 en evaluación: ya se corrigió y reenvió (HU-23).
 const SEGUNDA_EVALUACION = {
-  etiqueta: "Segunda evaluación",
+  etiqueta: ETIQUETA_SEGUNDA_EVALUACION,
   variante: "alerta",
   texto: `Vuelven a evaluarlo los sinodales que no lo habían aprobado; quienes lo aprobaron conservan su aprobación. ${AVISO_BAJA}`,
 };
@@ -127,7 +128,7 @@ function QueSigue({ protocolo, soyResponsable }) {
 // evaluación. Corrección y segunda evaluación solo se muestran si aplican.
 // ---------------------------------------------------------------------------
 
-const PASOS = ["Registrado", "Evaluación", "Dictamen", "Corrección", "Segunda evaluación"];
+const PASOS = ["Registrado", "Evaluación", "Dictamen", "Corrección", ETIQUETA_SEGUNDA_EVALUACION];
 
 function pasoActual(p) {
   if (p.estado === "registrado") return 0;
@@ -242,7 +243,7 @@ function FormularioReenvio({ protocolo, onReenviado }) {
       </div>
       <div>
         <label htmlFor={`${idBase}-archivo`} className={claseLabel}>
-          Protocolo corregido (PDF, opcional)
+          Protocolo corregido, opcional (PDF, máx. 10 MB)
         </label>
         <input
           ref={entrada}
@@ -258,7 +259,7 @@ function FormularioReenvio({ protocolo, onReenviado }) {
           className={claseArchivo}
         />
         <p id={`${idBase}-ayuda`} className="mt-1.5 text-sm text-slate-700">
-          Máximo 10 MB. El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
+          El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
         </p>
       </div>
       {error && (
@@ -391,7 +392,9 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
             <p className="font-semibold text-slate-900">{actual.titulo}</p>
             <p className="mt-1 text-sm text-slate-600">
               {actual.academia ? actual.academia.nombre : "Aún sin Academia asignada"}
-              {actual.directores.length > 0 ? ` · Director: ${actual.directores.map(nombreDirector).join(" · ")}` : ""}
+              {actual.directores.length > 0
+                ? ` · ${etiquetaDirectores(actual.directores)} ${actual.directores.map(nombreDirector).join(" · ")}`
+                : ""}
             </p>
           </div>
           <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>

@@ -118,7 +118,7 @@ export default function InicioAlumno({ usuario }) {
                     <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
                   </div>
                   <p className="mt-1 max-w-md text-sm text-slate-600">{estado.texto}</p>
-                  <p className="mt-2 text-xs text-slate-400">
+                  <p className="mt-2 text-xs text-slate-600">
                     Periodo {ultimo.periodo} · Enviado el {formatearFecha(ultimo.creado_en)}
                   </p>
                   {ultimo.estado === "no_elegible" && ultimo.motivo && (
@@ -185,8 +185,8 @@ export default function InicioAlumno({ usuario }) {
         </div>
       </section>
 
-      <p className="text-center text-xs text-slate-400">
-        Más secciones (Trabajo Terminal, Presentaciones) estarán disponibles en un próximo sprint.
+      <p className="text-center text-xs text-slate-600">
+        Próximamente podrás consultar Trabajo Terminal y Presentaciones aquí.
       </p>
     </div>
   );

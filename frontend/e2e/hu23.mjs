@@ -86,7 +86,7 @@ const alerta = page.getByRole("alert").filter({ hasText: "Corrige el resumen o a
 await alerta.waitFor();
 check(await alerta.count() === 1 && await page.getByRole("dialog").count() === 0, "sin cambios muestra el error en línea y no abre la confirmación");
 await page.getByLabel("Resumen u objetivo corregido").fill("Se acota a 20 sensores y se justifica MQTT frente a Kafka por el volumen esperado.");
-await page.getByLabel("Protocolo corregido (PDF, opcional)").setInputFiles(PDF);
+await page.getByLabel("Protocolo corregido, opcional (PDF, máx. 10 MB)").setInputFiles(PDF);
 await page.getByRole("button", { name: "Reenviar protocolo" }).click();
 await page.getByRole("dialog").waitFor();
 const confirmacion = await page.locator("#dialogo-confirmacion-titulo + p").innerText();
@@ -96,11 +96,11 @@ await page.screenshot({ path: `${DIR}/shots/hu23-confirmar.png`, fullPage: true 
 await page.getByRole("dialog").getByRole("button", { name: "Reenviar" }).click();
 await queSigue(page).getByText("Tu protocolo está en evaluación. No tienes que hacer nada por ahora.").waitFor();
 check(sql(`SELECT estado || '|' || ronda FROM protocolos WHERE id = ${P6}`) === "en_evaluacion|2", "el protocolo vuelve a evaluación en la ronda 2");
-check((await pasoActual(page)).startsWith("Segunda evaluación"), "la línea de avance marca «Segunda evaluación»");
-check(await page.getByText("Segunda evaluación", { exact: true }).count() === 1, "muestra la etiqueta «Segunda evaluación»");
+check((await pasoActual(page)).startsWith("2ª evaluación"), "la línea de avance marca «2ª evaluación»");
+check(await page.getByText("2ª evaluación", { exact: true }).count() === 1, "muestra la etiqueta «2ª evaluación»");
 check(await page.getByText(/Si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal\./).count() === 1, "avisa de la baja con el texto nuevo");
 check(await page.getByText("Observaciones de la ronda anterior").count() === 1, "muestra las observaciones anteriores");
-check(await page.getByText("Documento de la ronda 1: no almacenado").count() === 1, "la ronda 1 dice que su documento no está almacenado");
+check(await page.getByText("Documento de la ronda 1: sin documento adjunto").count() === 1, "la ronda 1 dice que no tiene documento adjunto");
 check(await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).count() === 0, "ya no ofrece reenviar");
 const [descarga] = await Promise.all([
   page.waitForEvent("download"),

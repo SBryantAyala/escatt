@@ -3,7 +3,7 @@ import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
-import { nombreDirector } from "../../lib/directores";
+import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
 import { formatearFecha } from "../../lib/fechas";
@@ -87,7 +87,7 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
                     <Integrantes protocolo={p} className="mt-1" />
                     <p className="mt-1 text-xs text-slate-500">
                       Registrado el {formatearFecha(p.creado_en)}
-                      {otros ? ` · Directores: ${otros}` : ""}
+                      {otros ? ` · ${etiquetaDirectores(p.directores)} ${otros}` : ""}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -109,7 +109,7 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
                             <span className="text-slate-500"> ({o.dictamen === "aprobado" ? "Aprobado" : "No aprobado"})</span>
                           )}
                           {o.sinodal ? ": " : ""}
-                          {o.observaciones}
+                          <span className="whitespace-pre-line">{o.observaciones}</span>
                         </li>
                       ))}
                     </ul>

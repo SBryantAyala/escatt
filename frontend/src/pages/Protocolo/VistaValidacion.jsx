@@ -6,6 +6,7 @@ import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
 import { ROLES_GESTION, tieneRol } from "../../lib/roles";
 import PanelPadron from "./PanelPadron";
+import { claseBotonSecundario } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 // Pantalla: validar elegibilidad de alumnos para TT (HU-13). El Secretario
@@ -128,7 +129,7 @@ export default function VistaValidacion({ actor }) {
       )}
 
       {registros && registros.length === 0 && (
-        <p className="mt-6 text-sm text-slate-400">No hay solicitudes en este filtro.</p>
+        <p className="mt-6 text-sm text-slate-600">No hay solicitudes en este filtro.</p>
       )}
 
       {registros && registros.length > 0 && (
@@ -169,7 +170,7 @@ export default function VistaValidacion({ actor }) {
                       <button
                         type="button"
                         onClick={() => verEvidencia(r)}
-                        className="min-h-10 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                        className={claseBotonSecundario}
                       >
                         {r.tipo_evidencia === "carta" ? "Ver carta de participación" : "Ver kárdex"}
                       </button>

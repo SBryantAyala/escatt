@@ -5,7 +5,7 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
-import { nombreDirector } from "../../lib/directores";
+import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
 import { claseBotonPrimario, claseBotonSecundario } from "./estilos";
@@ -235,9 +235,7 @@ export default function VistaSinodal({ encabezado = true, onCargado }) {
                     <p className="mt-1 text-xs text-slate-500">
                       {p.academia?.nombre ?? "Sin academia"} · Registrado el {formatearFecha(p.creado_en)}
                       {p.directores.length > 0 &&
-                        ` · ${p.directores.length > 1 ? "Directores" : "Director"}: ${p.directores
-                          .map(nombreDirector)
-                          .join(" · ")}`}
+                        ` · ${etiquetaDirectores(p.directores)} ${p.directores.map(nombreDirector).join(" · ")}`}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">

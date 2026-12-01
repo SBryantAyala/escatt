@@ -308,8 +308,8 @@ export default function InicioDocente({ usuario }) {
         </section>
       </div>
 
-      <p className="text-center text-xs text-slate-400">
-        Trabajo Terminal y Presentaciones estarán disponibles en un próximo sprint.
+      <p className="text-center text-xs text-slate-600">
+        Próximamente podrás consultar Trabajo Terminal y Presentaciones aquí.
       </p>
     </div>
   );
