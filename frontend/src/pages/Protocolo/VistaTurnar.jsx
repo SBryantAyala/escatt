@@ -5,9 +5,15 @@ import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
-import { claseBotonPrimarioBase, claseBotonSecundario, claseInput } from "./estilos";
+import { claseBotonDeshabilitado, claseBotonPrimarioBase, claseBotonSecundario, claseFoco, claseInput } from "./estilos";
 import Integrantes from "./Integrantes";
 import { formatearFecha } from "../../lib/fechas";
+
+function directorConAcademia(director) {
+  const base = nombreDirector(director);
+  const academia = typeof director?.academia === "string" ? director.academia : director?.academia?.nombre;
+  return academia ? `${base} (${academia})` : base;
+}
 
 function TarjetaTurno({ protocolo, academias, onTurnado }) {
   const aviso = useAviso();
@@ -17,6 +23,7 @@ function TarjetaTurno({ protocolo, academias, onTurnado }) {
   const idSelect = `turnar-academia-${protocolo.id}`;
   const turnado = Boolean(protocolo.academia);
   const sinCambio = turnado && academiaId === String(protocolo.academia.id);
+  const resumen = protocolo.resumen || protocolo.versiones?.at(-1)?.resumen || null;
 
   async function turnar(e) {
     e.preventDefault();
@@ -40,15 +47,29 @@ function TarjetaTurno({ protocolo, academias, onTurnado }) {
         <div className="min-w-0">
           <p className="font-semibold text-slate-800">{protocolo.titulo}</p>
           <Integrantes protocolo={protocolo} className="mt-1" />
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-600">
             Registrado el {formatearFecha(protocolo.creado_en)}
             {protocolo.directores.length > 0
-              ? ` · ${etiquetaDirectores(protocolo.directores)} ${protocolo.directores.map(nombreDirector).join(" · ")}`
+              ? ` · ${etiquetaDirectores(protocolo.directores)} ${protocolo.directores.map(directorConAcademia).join(" · ")}`
               : ""}
           </p>
         </div>
         {turnado && <Etiqueta variante="info">{protocolo.academia.nombre}</Etiqueta>}
       </div>
+
+      {resumen && (
+        <details className="group/resumen mt-3 text-sm text-slate-700">
+          <summary
+            className={`inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 font-semibold text-[#1878B6] [&::-webkit-details-marker]:hidden ${claseFoco}`}
+          >
+            <span>Ver resumen</span>
+            <span aria-hidden="true" className="text-slate-600 transition group-open/resumen:rotate-180">
+              ▾
+            </span>
+          </summary>
+          <p className="mt-1 whitespace-pre-line">{resumen}</p>
+        </details>
+      )}
 
       <form onSubmit={turnar} className="mt-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -77,7 +98,7 @@ function TarjetaTurno({ protocolo, academias, onTurnado }) {
           <button
             type="submit"
             disabled={enviando || sinCambio}
-            className={`min-h-13 px-6 text-sm ${claseBotonPrimarioBase}`}
+            className={sinCambio ? `min-h-13 px-6 ${claseBotonDeshabilitado}` : `min-h-13 px-6 text-sm ${claseBotonPrimarioBase}`}
           >
             {enviando ? "Guardando…" : turnado ? "Cambiar" : "Turnar"}
           </button>
@@ -126,7 +147,7 @@ export default function VistaTurnar({ onContar }) {
         </span>
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Turnar protocolos a Academia</h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             Elige la Academia que evaluará cada protocolo registrado. Se puede corregir mientras no tenga sinodales.
           </p>
         </div>
@@ -153,7 +174,7 @@ export default function VistaTurnar({ onContar }) {
         <>
           <h3 className="mt-6 text-base font-bold text-slate-800">Sin turnar ({sinTurnar.length})</h3>
           {sinTurnar.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">No hay protocolos esperando Academia.</p>
+            <p className="mt-2 text-sm text-slate-600">No hay protocolos esperando Academia.</p>
           ) : (
             <ul className="mt-3 space-y-3">
               {sinTurnar.map((p) => (
