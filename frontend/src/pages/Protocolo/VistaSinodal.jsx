@@ -9,7 +9,7 @@ import { api, descargarArchivo } from "../../lib/api";
 import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
-import { claseBotonPrimario, claseBotonSecundario } from "./estilos";
+import { claseBotonPrimario, claseBotonSecundario, claseFoco } from "./estilos";
 import { MarcaRonda, Versiones } from "./Rondas";
 import { formatearFecha } from "../../lib/fechas";
 
@@ -132,6 +132,13 @@ function FormularioEvaluacion({ protocolo, onEntregada }) {
         abierto={confirmando}
         titulo="¿Entregar tu evaluación?"
         descripcion={`Vas a marcar «${protocolo.titulo}» como ${DICTAMENES[dictamen]?.etiqueta.toLowerCase()}. Después no podrás modificarla.`}
+        detalle={
+          protocolo.ronda === 2 && dictamen === "no_aprobado" ? (
+            <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800 ring-1 ring-red-200">
+              Esta decisión dará de baja el protocolo del alumno.
+            </p>
+          ) : null
+        }
         etiquetaConfirmar="Entregar"
         cargando={enviando}
         onConfirmar={entregar}
@@ -148,6 +155,7 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
   const [protocolos, setProtocolos] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
   const [resaltado, setResaltado] = useState(null);
+  const [dictaminadosAbierto, setDictaminadosAbierto] = useState(null);
 
   const cargar = useCallback(() => {
     setErrorCarga(null);
@@ -164,9 +172,18 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
     if (protocolos) onCargado?.(protocolos);
   }, [protocolos, onCargado]);
 
+  const listaPendientes = protocolos?.filter((p) => !p.mi_evaluacion && p.estado === "en_evaluacion") ?? [];
+  const listaDictaminados = protocolos?.filter((p) => p.mi_evaluacion || p.estado !== "en_evaluacion") ?? [];
+  const objetivoEnDictaminados = Boolean(protocoloObjetivo && listaDictaminados.some((p) => p.id === protocoloObjetivo));
+  const mostrarDictaminados = dictaminadosAbierto ?? (listaDictaminados.length <= 3 || objetivoEnDictaminados);
+
   useEffect(() => {
     if (!activo || !protocolos || !protocoloObjetivo) return undefined;
     if (!protocolos.some((p) => p.id === protocoloObjetivo)) return undefined;
+    if (objetivoEnDictaminados && !mostrarDictaminados) {
+      setDictaminadosAbierto(true);
+      return undefined;
+    }
     const el = document.getElementById(`protocolo-evaluar-${protocoloObjetivo}`);
     if (!el) return undefined;
     const reducir = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -174,7 +191,7 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
     setResaltado(protocoloObjetivo);
     const timer = setTimeout(() => setResaltado(null), 2600);
     return () => clearTimeout(timer);
-  }, [activo, protocolos, protocoloObjetivo]);
+  }, [activo, protocolos, protocoloObjetivo, objetivoEnDictaminados, mostrarDictaminados]);
 
   function reemplazar(actualizado) {
     setProtocolos((lista) => lista.map((p) => (p.id === actualizado.id ? actualizado : p)));
@@ -193,7 +210,117 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
     );
   }
 
-  const pendientes = protocolos?.filter((p) => !p.mi_evaluacion && p.estado === "en_evaluacion").length ?? 0;
+  const pendientes = listaPendientes.length;
+
+  function renderTarjeta(p) {
+    const estado = estadoDe(p.estado);
+    const mia = p.mi_evaluacion;
+    return (
+      <li
+        key={p.id}
+        id={`protocolo-evaluar-${p.id}`}
+        className={`rounded-2xl border bg-white p-4 transition motion-reduce:transition-none ${
+          resaltado === p.id ? "border-[#1878B6] ring-2 ring-[#1878B6] ring-offset-2" : "border-slate-200"
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-800">{p.titulo}</p>
+            <Integrantes protocolo={p} className="mt-1" />
+            <p className="mt-1 text-xs text-slate-600">
+              {p.academia?.nombre ?? "Sin academia"} · Registrado el {formatearFecha(p.creado_en)}
+              {p.directores.length > 0 &&
+                ` · ${etiquetaDirectores(p.directores)} ${p.directores.map(nombreDirector).join(" · ")}`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <MarcaRonda protocolo={p} />
+            <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+          </div>
+        </div>
+
+        {p.resumen && (
+          <details className="group/resumen mt-3 text-sm text-slate-700">
+            <summary
+              className={`inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 font-semibold text-[#1878B6] [&::-webkit-details-marker]:hidden ${claseFoco}`}
+            >
+              <span>Ver resumen</span>
+              <span aria-hidden="true" className="text-slate-600 transition group-open/resumen:rotate-180">
+                ▾
+              </span>
+            </summary>
+            <p className="mt-1 whitespace-pre-line">{p.resumen}</p>
+          </details>
+        )}
+
+        {(p.tiene_visto_bueno || p.protocolo_corregido_solicitud_id) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {p.tiene_visto_bueno && (
+              <button type="button" onClick={() => verVistoBueno(p)} className={claseBotonSecundario}>
+                Ver visto bueno del director
+              </button>
+            )}
+            {p.protocolo_corregido_solicitud_id && (
+              <button type="button" onClick={() => verProtocoloCorregido(p)} className={claseBotonSecundario}>
+                Ver protocolo corregido
+              </button>
+            )}
+          </div>
+        )}
+
+        {p.ronda === 2 && (
+          <>
+            <p className="mt-3 text-sm text-slate-600">
+              El alumno corrigió y reenvió este protocolo. Es su segunda y última evaluación: si sale no aprobado, causa
+              baja.
+            </p>
+            {p.mi_evaluacion_anterior && (
+              <div className="mt-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-slate-700">
+                    Tu evaluación de la ronda {p.mi_evaluacion_anterior.ronda}:
+                  </span>
+                  <Etiqueta variante={DICTAMENES[p.mi_evaluacion_anterior.dictamen].variante}>
+                    {DICTAMENES[p.mi_evaluacion_anterior.dictamen].etiqueta}
+                  </Etiqueta>
+                  {p.mi_evaluacion_anterior.evaluado_en && (
+                    <span className="text-xs text-slate-600">
+                      Entregada el {formatearFecha(p.mi_evaluacion_anterior.evaluado_en)}
+                    </span>
+                  )}
+                </div>
+                {p.mi_evaluacion_anterior.observaciones && (
+                  <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+                    {p.mi_evaluacion_anterior.observaciones}
+                  </p>
+                )}
+              </div>
+            )}
+            <Versiones protocolo={p} mostrarResumen />
+          </>
+        )}
+
+        {mia && (
+          <div className="mt-4 rounded-xl bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-slate-700">Tu evaluación:</span>
+              <Etiqueta variante={DICTAMENES[mia.dictamen].variante}>{DICTAMENES[mia.dictamen].etiqueta}</Etiqueta>
+              <span className="text-xs text-slate-600">Entregada el {formatearFecha(mia.evaluado_en)}</span>
+            </div>
+            {mia.observaciones && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{mia.observaciones}</p>}
+          </div>
+        )}
+
+        {!mia && p.estado === "en_evaluacion" && <FormularioEvaluacion protocolo={p} onEntregada={reemplazar} />}
+
+        {!mia && p.estado !== "en_evaluacion" && (
+          <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+            Este protocolo ya tiene dictamen; ya no es necesario que lo evalúes.
+          </p>
+        )}
+      </li>
+    );
+  }
 
   return (
     <div className="min-w-0">
@@ -204,7 +331,7 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
           </span>
           <div>
             <h2 className="text-2xl font-bold text-slate-900">Protocolos que evalúo</h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-600">
               {protocolos && pendientes > 0
                 ? `Tienes ${pendientes} ${pendientes === 1 ? "evaluación pendiente" : "evaluaciones pendientes"}`
                 : "Protocolos donde eres sinodal"}
@@ -231,130 +358,45 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
       )}
 
       {protocolos && protocolos.length === 0 && (
-        <p className="mt-6 text-sm text-slate-500">
+        <p className="mt-6 text-sm text-slate-600">
           No tienes protocolos asignados como sinodal. Cuando el Presidente de tu academia te asigne uno, aparecerá
           aquí para que lo evalúes.
         </p>
       )}
 
       {protocolos && protocolos.length > 0 && (
-        <ul className="mt-6 space-y-3">
-          {protocolos.map((p) => {
-            const estado = estadoDe(p.estado);
-            const mia = p.mi_evaluacion;
-            return (
-              <li
-                key={p.id}
-                id={`protocolo-evaluar-${p.id}`}
-                className={`rounded-2xl border bg-white p-4 transition motion-reduce:transition-none ${
-                  resaltado === p.id ? "border-[#1878B6] ring-2 ring-[#1878B6] ring-offset-2" : "border-slate-200"
-                }`}
+        <div className="mt-6 space-y-6">
+          <section aria-labelledby="sinodal-pendientes">
+            <h3 id="sinodal-pendientes" className="text-base font-bold text-slate-800">
+              Pendientes de tu evaluación ({listaPendientes.length})
+            </h3>
+            {listaPendientes.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-600">No tienes evaluaciones pendientes por entregar.</p>
+            ) : (
+              <ul className="mt-3 space-y-3">{listaPendientes.map(renderTarjeta)}</ul>
+            )}
+          </section>
+
+          {listaDictaminados.length > 0 && (
+            <details
+              open={mostrarDictaminados}
+              onToggle={(e) => setDictaminadosAbierto(e.currentTarget.open)}
+              className="group/dictaminados min-w-0 rounded-2xl border border-slate-200 bg-slate-50/50"
+            >
+              <summary
+                className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 [&::-webkit-details-marker]:hidden ${claseFoco}`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-800">{p.titulo}</p>
-                    <Integrantes protocolo={p} className="mt-1" />
-                    <p className="mt-1 text-xs text-slate-500">
-                      {p.academia?.nombre ?? "Sin academia"} · Registrado el {formatearFecha(p.creado_en)}
-                      {p.directores.length > 0 &&
-                        ` · ${etiquetaDirectores(p.directores)} ${p.directores.map(nombreDirector).join(" · ")}`}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <MarcaRonda protocolo={p} />
-                    <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
-                  </div>
-                </div>
-
-                {p.resumen && (
-                  <details className="mt-3 text-sm text-slate-700">
-                    <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-[#1878B6]">
-                      Ver resumen
-                    </summary>
-                    <p className="whitespace-pre-line">{p.resumen}</p>
-                  </details>
-                )}
-
-                {p.tiene_visto_bueno && (
-                  <button
-                    type="button"
-                    onClick={() => verVistoBueno(p)}
-                    className={`mt-2 ${claseBotonSecundario}`}
-                  >
-                    Ver visto bueno del director
-                  </button>
-                )}
-
-                {p.protocolo_corregido_solicitud_id && (
-                  <button
-                    type="button"
-                    onClick={() => verProtocoloCorregido(p)}
-                    className={`mt-2 ml-2 ${claseBotonSecundario}`}
-                  >
-                    Ver protocolo corregido
-                  </button>
-                )}
-
-                {p.ronda === 2 && (
-                  <>
-                    <p className="mt-3 text-sm text-slate-600">
-                      El alumno corrigió y reenvió este protocolo. Es su segunda y última evaluación: si sale no
-                      aprobado, causa baja.
-                    </p>
-                    {p.mi_evaluacion_anterior && (
-                      <div className="mt-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-700">
-                            Tu evaluación de la ronda {p.mi_evaluacion_anterior.ronda}:
-                          </span>
-                          <Etiqueta variante={DICTAMENES[p.mi_evaluacion_anterior.dictamen].variante}>
-                            {DICTAMENES[p.mi_evaluacion_anterior.dictamen].etiqueta}
-                          </Etiqueta>
-                          {p.mi_evaluacion_anterior.evaluado_en && (
-                            <span className="text-xs text-slate-500">
-                              Entregada el {formatearFecha(p.mi_evaluacion_anterior.evaluado_en)}
-                            </span>
-                          )}
-                        </div>
-                        {p.mi_evaluacion_anterior.observaciones && (
-                          <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
-                            {p.mi_evaluacion_anterior.observaciones}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    <Versiones protocolo={p} />
-                  </>
-                )}
-
-                {mia && (
-                  <div className="mt-4 rounded-xl bg-slate-50 p-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-700">Tu evaluación:</span>
-                      <Etiqueta variante={DICTAMENES[mia.dictamen].variante}>
-                        {DICTAMENES[mia.dictamen].etiqueta}
-                      </Etiqueta>
-                      <span className="text-xs text-slate-500">Entregada el {formatearFecha(mia.evaluado_en)}</span>
-                    </div>
-                    {mia.observaciones && (
-                      <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{mia.observaciones}</p>
-                    )}
-                  </div>
-                )}
-
-                {!mia && p.estado === "en_evaluacion" && (
-                  <FormularioEvaluacion protocolo={p} onEntregada={reemplazar} />
-                )}
-
-                {!mia && p.estado !== "en_evaluacion" && (
-                  <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
-                    Este protocolo ya tiene dictamen; ya no es necesario que lo evalúes.
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                <span className="text-base font-bold text-slate-800">
+                  Ya dictaminados ({listaDictaminados.length})
+                </span>
+                <span aria-hidden="true" className="text-slate-600 transition group-open/dictaminados:rotate-180">
+                  ▾
+                </span>
+              </summary>
+              <ul className="space-y-3 border-t border-slate-200 p-4">{listaDictaminados.map(renderTarjeta)}</ul>
+            </details>
+          )}
+        </div>
       )}
     </div>
   );
