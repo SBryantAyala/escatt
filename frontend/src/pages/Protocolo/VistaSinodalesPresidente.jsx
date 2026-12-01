@@ -273,7 +273,7 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
       )}
 
       {errorCarga && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className={`${encabezado ? "mt-4" : "mb-4"} rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700`}>
           <p role="alert">No se pudieron cargar los protocolos. {errorCarga}</p>
           <button type="button" onClick={cargar} className={`mt-3 bg-white ${claseBotonSecundario}`}>
             Reintentar
@@ -282,7 +282,7 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
       )}
 
       {!protocolos && !errorCarga && (
-        <div className="mt-6 space-y-2">
+        <div className={`${encabezado ? "mt-6 " : ""}space-y-2`}>
           {Array.from({ length: 2 }).map((_, i) => (
             <Esqueleto key={i} className="h-40 w-full" />
           ))}
@@ -290,13 +290,13 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
       )}
 
       {protocolos && protocolos.length === 0 && (
-        <p className="mt-6 text-sm text-slate-600">
+        <p className={`${encabezado ? "mt-6 " : ""}text-sm text-slate-600`}>
           No hay protocolos turnados a tu Academia todavía. Cuando la CATT turne uno, aparecerá aquí.
         </p>
       )}
 
       {protocolos && protocolos.length > 0 && (
-        <div className="mt-6 space-y-6">
+        <div className={`${encabezado ? "mt-6 " : ""}space-y-6`}>
           <section aria-labelledby="presidente-por-asignar">
             <h3 id="presidente-por-asignar" className="text-base font-bold text-slate-800">
               Por asignar sinodales ({sinSinodales.length})

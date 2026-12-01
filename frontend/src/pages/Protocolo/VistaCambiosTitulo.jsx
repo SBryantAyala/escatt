@@ -304,7 +304,7 @@ export default function VistaCambiosTitulo({ actor, onContar }) {
           <IconoDocumento className="h-6 w-6" />
         </span>
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Cambios de título</h2>
+          <h2 className="text-xl font-bold text-slate-900">Cambios de título</h2>
           <p className="mt-1 text-sm text-slate-600">
             {solicitudes && pendientes > 0
               ? `${pendientes} ${pendientes === 1 ? "solicitud pendiente" : "solicitudes pendientes"}`

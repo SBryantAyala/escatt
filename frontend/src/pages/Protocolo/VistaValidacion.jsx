@@ -134,7 +134,7 @@ export default function VistaValidacion({ actor, soloLectura = false, onContar }
           <IconoDocumento className="h-6 w-6" />
         </span>
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Elegibilidad para Trabajo Terminal</h2>
+          <h2 className="text-xl font-bold text-slate-900">Elegibilidad para Trabajo Terminal</h2>
           <p className="mt-1 text-sm text-slate-600">
             {puedeValidar
               ? "Valida la evidencia que suben los alumnos"

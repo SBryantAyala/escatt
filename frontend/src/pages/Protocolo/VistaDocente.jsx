@@ -54,6 +54,7 @@ export default function VistaDocente({ actor }) {
           id="mis-protocolos-panel-evaluar"
           aria-labelledby="mis-protocolos-tab-evaluar"
           hidden={activa !== "evaluar"}
+          className="pt-6"
         >
           <VistaSinodal encabezado={false} activo={activa === "evaluar"} onCargado={setPorEvaluar} />
         </div>
@@ -62,6 +63,7 @@ export default function VistaDocente({ actor }) {
           id="mis-protocolos-panel-dirijo"
           aria-labelledby="mis-protocolos-tab-dirijo"
           hidden={activa !== "dirijo"}
+          className="pt-6"
         >
           <VistaDirector encabezado={false} activo={activa === "dirijo"} onCargado={setDirigidos} />
         </div>
@@ -71,6 +73,7 @@ export default function VistaDocente({ actor }) {
             id="mis-protocolos-panel-academia"
             aria-labelledby="mis-protocolos-tab-academia"
             hidden={activa !== "academia"}
+            className="pt-6"
           >
             <VistaSinodalesPresidente actor={actor} encabezado={false} onCargado={setSinSinodales} />
           </div>

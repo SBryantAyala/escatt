@@ -344,7 +344,7 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
       )}
 
       {errorCarga && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className={`${encabezado ? "mt-4" : "mb-4"} rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700`}>
           <p role="alert">No se pudieron cargar tus protocolos por evaluar. {errorCarga}</p>
           <button type="button" onClick={cargar} className={`mt-3 bg-white ${claseBotonSecundario}`}>
             Reintentar
@@ -353,7 +353,7 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
       )}
 
       {!protocolos && !errorCarga && (
-        <div className="mt-6 space-y-2">
+        <div className={`${encabezado ? "mt-6 " : ""}space-y-2`}>
           {Array.from({ length: 2 }).map((_, i) => (
             <Esqueleto key={i} className="h-32 w-full" />
           ))}
@@ -361,14 +361,14 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
       )}
 
       {protocolos && protocolos.length === 0 && (
-        <p className="mt-6 text-sm text-slate-600">
+        <p className={`${encabezado ? "mt-6 " : ""}text-sm text-slate-600`}>
           No tienes protocolos asignados como sinodal. Cuando el Presidente de tu academia te asigne uno, aparecerá
           aquí para que lo evalúes.
         </p>
       )}
 
       {protocolos && protocolos.length > 0 && (
-        <div className="mt-6 space-y-6">
+        <div className={`${encabezado ? "mt-6 " : ""}space-y-6`}>
           <section aria-labelledby="sinodal-pendientes">
             <h3 id="sinodal-pendientes" className="text-base font-bold text-slate-800">
               Pendientes de tu evaluación ({listaPendientes.length})

@@ -146,7 +146,7 @@ export default function VistaTurnar({ onContar }) {
           <IconoDocumento className="h-6 w-6" />
         </span>
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Turnar protocolos a Academia</h2>
+          <h2 className="text-xl font-bold text-slate-900">Turnar protocolos a Academia</h2>
           <p className="mt-1 text-sm text-slate-600">
             Elige la Academia que evaluará cada protocolo registrado. Se puede corregir mientras no tenga sinodales.
           </p>
