@@ -845,6 +845,25 @@ async function migrarPadronBoletas(client) {
   `);
 }
 
+async function migrarCalendario(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS calendario_periodo (
+      periodo TEXT PRIMARY KEY,
+      publicado_en TIMESTAMPTZ,
+      publicado_por INTEGER REFERENCES usuarios(id) ON DELETE SET NULL
+    );
+    CREATE TABLE IF NOT EXISTS calendario_actividades (
+      id SERIAL PRIMARY KEY,
+      periodo TEXT NOT NULL REFERENCES calendario_periodo(periodo) ON DELETE CASCADE,
+      etapa TEXT NOT NULL,
+      inicio DATE NOT NULL,
+      fin DATE NOT NULL CHECK (fin >= inicio),
+      nota TEXT,
+      UNIQUE (periodo, etapa)
+    );
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -863,6 +882,7 @@ async function initDb() {
     await migrarAlumnosExternos(client);
     await migrarPadronBoletas(client);
     await migrarReenvioProtocolo(client);
+    await migrarCalendario(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",

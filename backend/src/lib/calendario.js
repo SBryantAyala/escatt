@@ -1,0 +1,49 @@
+import { pool } from "../db/index.js";
+
+export const ETAPAS = Object.freeze([
+  "propuestas",
+  "platica",
+  "registro",
+  "asignacion_sinodales",
+  "evaluacion_1",
+  "dictamenes_1",
+  "registro_reestructurados",
+  "evaluacion_2",
+  "dictamenes_2",
+]);
+
+const fechaCatt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" });
+
+export function hoyCatt() {
+  return fechaCatt.format(new Date());
+}
+
+export async function obtenerEtapa(periodo, etapa, client = pool) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.periodo, a.etapa, to_char(a.inicio, 'YYYY-MM-DD') AS inicio,
+            to_char(a.fin, 'YYYY-MM-DD') AS fin, a.nota
+       FROM calendario_actividades a JOIN calendario_periodo c USING (periodo)
+      WHERE a.periodo = $1 AND a.etapa = $2 AND c.publicado_en IS NOT NULL`,
+    [periodo, etapa],
+  );
+  return rows[0] ?? null;
+}
+
+export async function etapaAbierta(periodo, etapa, fecha = hoyCatt(), client = pool) {
+  const actividad = await obtenerEtapa(periodo, etapa, client);
+  return !actividad || (actividad.inicio <= fecha && fecha <= actividad.fin);
+}
+
+export class EtapaCerradaError extends Error {
+  constructor(periodo, etapa) {
+    super(`La etapa ${etapa} del periodo ${periodo} está fuera de su ventana en el calendario de la CATT`);
+    this.status = 409;
+  }
+}
+
+export async function exigirEtapaAbierta(periodo, etapa, fecha, client = pool) {
+  if (process.env.CALENDARIO_ESTRICTO !== "true") return;
+  if (!(await etapaAbierta(periodo, etapa, fecha, client))) {
+    throw new EtapaCerradaError(periodo, etapa);
+  }
+}
