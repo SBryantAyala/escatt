@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
@@ -32,6 +33,7 @@ export default function RegistroProtocolo({ onRegistrado }) {
   const [companeros, setCompaneros] = useState([]);
   const [correoCompanero, setCorreoCompanero] = useState("");
   const [validando, setValidando] = useState(false);
+  const [confirmando, setConfirmando] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const vistoBuenoRef = useRef(null);
 
@@ -104,7 +106,7 @@ export default function RegistroProtocolo({ onRegistrado }) {
     }
   }
 
-  async function enviar(e) {
+  function revisar(e) {
     e.preventDefault();
     const vistoBueno = vistoBuenoRef.current?.files?.[0];
     if (!titulo.trim()) return aviso.error("Escribe el título del protocolo");
@@ -113,6 +115,24 @@ export default function RegistroProtocolo({ onRegistrado }) {
     if (segundoTipo === "docente" && !segundoDocente) return aviso.error("Elige al segundo director docente");
     if (segundoTipo === "externo" && !segundoExterno) return aviso.error("Elige o registra al director externo");
     if (!vistoBueno) return aviso.error("Adjunta la constancia del visto bueno (PDF, JPG o PNG)");
+
+    const equipo =
+      companeros.length === 0
+        ? "Individual (solo tú)"
+        : `${companeros.length + 1} integrantes (tú y ${companeros.map((c) => c.nombre).join(", ")})`;
+    setConfirmando({
+      titulo: titulo.trim(),
+      equipo,
+      archivoNombre: vistoBueno.name,
+    });
+  }
+
+  async function confirmarRegistro() {
+    const vistoBueno = vistoBuenoRef.current?.files?.[0];
+    if (!vistoBueno) {
+      setConfirmando(null);
+      return aviso.error("Adjunta la constancia del visto bueno (PDF, JPG o PNG)");
+    }
 
     const datos = new FormData();
     datos.append("titulo", titulo.trim());
@@ -126,9 +146,11 @@ export default function RegistroProtocolo({ onRegistrado }) {
     setEnviando(true);
     try {
       await api("/api/protocolos", { method: "POST", body: datos });
+      setConfirmando(null);
       aviso.exito("Protocolo registrado. La CATT lo turnará a una Academia.");
       onRegistrado?.();
     } catch (err) {
+      setConfirmando(null);
       aviso.error(err.message);
     } finally {
       setEnviando(false);
@@ -160,7 +182,7 @@ export default function RegistroProtocolo({ onRegistrado }) {
         </p>
       ) : (
         <form
-          onSubmit={enviar}
+          onSubmit={revisar}
           noValidate
           className={`mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 ${enviando ? "opacity-70" : ""}`}
         >
@@ -352,6 +374,34 @@ export default function RegistroProtocolo({ onRegistrado }) {
           >
             {enviando ? "Registrando…" : "Registrar protocolo"}
           </button>
+
+          <DialogoConfirmacion
+            abierto={Boolean(confirmando)}
+            titulo="¿Registrar tu protocolo?"
+            descripcion="Al confirmar, tu equipo quedará vinculado y la CATT turnará el protocolo a una Academia para evaluación."
+            detalle={
+              confirmando && (
+                <dl className="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+                  <div>
+                    <dt className="font-semibold text-slate-900">Título</dt>
+                    <dd className="break-words">{confirmando.titulo}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-900">Equipo</dt>
+                    <dd className="break-words">{confirmando.equipo}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-900">Archivo</dt>
+                    <dd className="break-all">{confirmando.archivoNombre}</dd>
+                  </div>
+                </dl>
+              )
+            }
+            etiquetaConfirmar="Registrar"
+            cargando={enviando}
+            onConfirmar={confirmarRegistro}
+            onCancelar={() => !enviando && setConfirmando(null)}
+          />
         </form>
       )}
     </section>

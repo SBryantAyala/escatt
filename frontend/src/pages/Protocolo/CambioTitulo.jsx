@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
@@ -43,6 +44,7 @@ export default function CambioTitulo({ actor }) {
   const [errorCarga, setErrorCarga] = useState(null);
   const [titulo, setTitulo] = useState("");
   const [motivo, setMotivo] = useState("");
+  const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const constanciaRef = useRef(null);
   const protocoloRef = useRef(null);
@@ -86,13 +88,22 @@ export default function CambioTitulo({ actor }) {
   // no se les muestra la sección.
   if (!soyResponsable || !puedeSolicitar) return null;
 
-  async function enviar(e) {
+  function revisar(e) {
     e.preventDefault();
     const constancia = constanciaRef.current?.files?.[0];
-    const corregido = protocoloRef.current?.files?.[0];
     if (!titulo.trim()) return aviso.error("Escribe el nuevo título");
     if (!motivo.trim()) return aviso.error("Explica el motivo del cambio");
     if (!constancia) return aviso.error("Adjunta el formato de cambio de título firmado (PDF, JPG o PNG)");
+    setConfirmando(true);
+  }
+
+  async function confirmarEnvio() {
+    const constancia = constanciaRef.current?.files?.[0];
+    const corregido = protocoloRef.current?.files?.[0];
+    if (!constancia) {
+      setConfirmando(false);
+      return aviso.error("Adjunta el formato de cambio de título firmado (PDF, JPG o PNG)");
+    }
 
     const datos = new FormData();
     datos.append("titulo_propuesto", titulo.trim());
@@ -103,6 +114,7 @@ export default function CambioTitulo({ actor }) {
     setEnviando(true);
     try {
       await api("/api/cambios-titulo", { method: "POST", body: datos });
+      setConfirmando(false);
       aviso.exito("Solicitud enviada. La CATT la revisará.");
       setTitulo("");
       setMotivo("");
@@ -110,6 +122,7 @@ export default function CambioTitulo({ actor }) {
       if (protocoloRef.current) protocoloRef.current.value = "";
       cargar();
     } catch (err) {
+      setConfirmando(false);
       aviso.error(err.message);
       if (err.status === 409) cargar();
     } finally {
@@ -145,7 +158,7 @@ export default function CambioTitulo({ actor }) {
       ) : null}
       {!pendiente && (
           <form
-            onSubmit={enviar}
+            onSubmit={revisar}
             noValidate
             className={`mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 ${enviando ? "opacity-70" : ""}`}
           >
@@ -209,6 +222,20 @@ export default function CambioTitulo({ actor }) {
             >
               {enviando ? "Enviando…" : "Enviar solicitud"}
             </button>
+
+            <DialogoConfirmacion
+              abierto={confirmando}
+              titulo="¿Enviar solicitud de cambio de título?"
+              descripcion={
+                protocolo.estado === "no_aprobado"
+                  ? "Si la CATT aprueba este cambio, sustituye tu única oportunidad de corrección y reenvío normal: tu protocolo vuelve a evaluación con el nuevo título y, si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal."
+                  : AVISO_REINICIO[protocolo.estado]
+              }
+              etiquetaConfirmar="Enviar solicitud"
+              cargando={enviando}
+              onConfirmar={confirmarEnvio}
+              onCancelar={() => !enviando && setConfirmando(false)}
+            />
           </form>
       )}
 

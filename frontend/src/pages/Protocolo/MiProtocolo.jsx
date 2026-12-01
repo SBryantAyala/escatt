@@ -310,7 +310,7 @@ function FormularioReenvio({ protocolo, onReenviado }) {
       <DialogoConfirmacion
         abierto={confirmando}
         titulo="¿Reenviar tu protocolo corregido?"
-        descripcion={`Solo vuelven a evaluarlo los sinodales que no lo aprobaron (y quien aún no lo evaluaba); quienes lo aprobaron conservan su aprobación. Es tu última oportunidad: ${AVISO_BAJA.charAt(0).toLowerCase()}${AVISO_BAJA.slice(1)}`}
+        descripcion={`Solo vuelven a evaluarlo los sinodales que no lo aprobaron (y quien aún no lo evaluaba); quienes lo aprobaron conservan su aprobación. Es tu única y última oportunidad: ${AVISO_BAJA.charAt(0).toLowerCase()}${AVISO_BAJA.slice(1)}`}
         etiquetaConfirmar="Reenviar"
         cargando={enviando}
         onConfirmar={reenviar}
