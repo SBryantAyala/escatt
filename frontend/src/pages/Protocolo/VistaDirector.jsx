@@ -109,7 +109,7 @@ export default function VistaDirector({ encabezado = true, onCargado }) {
                             <span className="text-slate-500"> ({o.dictamen === "aprobado" ? "Aprobado" : "No aprobado"})</span>
                           )}
                           {o.sinodal ? ": " : ""}
-                          {o.observaciones}
+                          <span className="whitespace-pre-line">{o.observaciones}</span>
                         </li>
                       ))}
                     </ul>
