@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,8 +15,11 @@ const DIR = process.env.CAPTURAS || path.join(os.tmpdir(), "escatt-e2e");
 fs.mkdirSync(path.join(DIR, "shots"), { recursive: true });
 const PDF = path.join(DIR, "protocolo-corregido.pdf");
 fs.writeFileSync(PDF, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
+// El SQL va por stdin (no como argumento de shell: cmd.exe corta en el primer salto de
+// línea) y la salida se normaliza a \n, porque psql en Windows responde con \r\n.
 const sql = (q) =>
-  execSync(`psql -At -c "${q.replace(/"/g, '\\"')}"`, { env: process.env }).toString().trim();
+  execFileSync("psql", ["-At", "-v", "ON_ERROR_STOP=1"], { input: q, env: { ...process.env, PGCLIENTENCODING: "UTF8" } })
+    .toString().replace(/\r\n/g, "\n").trim();
 let ok = 0, fail = 0;
 const check = (cond, msg) => { if (cond) { ok++; console.log("  ok  ", msg); } else { fail++; console.log("  FALLA", msg); } };
 
