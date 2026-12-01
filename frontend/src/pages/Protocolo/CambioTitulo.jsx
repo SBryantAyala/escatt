@@ -191,7 +191,7 @@ export default function CambioTitulo({ actor }) {
                 />
               </label>
               <label className="block min-w-0">
-                <span className={claseLabel}>Protocolo corregido, opcional (PDF, JPG o PNG)</span>
+                <span className={claseLabel}>Protocolo corregido, opcional (PDF, JPG o PNG, máx. 10 MB)</span>
                 <input
                   ref={protocoloRef}
                   type="file"

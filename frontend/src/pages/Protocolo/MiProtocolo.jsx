@@ -243,7 +243,7 @@ function FormularioReenvio({ protocolo, onReenviado }) {
       </div>
       <div>
         <label htmlFor={`${idBase}-archivo`} className={claseLabel}>
-          Protocolo corregido (PDF, opcional)
+          Protocolo corregido, opcional (PDF, máx. 10 MB)
         </label>
         <input
           ref={entrada}
@@ -259,7 +259,7 @@ function FormularioReenvio({ protocolo, onReenviado }) {
           className={claseArchivo}
         />
         <p id={`${idBase}-ayuda`} className="mt-1.5 text-sm text-slate-700">
-          Máximo 10 MB. El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
+          El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
         </p>
       </div>
       {error && (
