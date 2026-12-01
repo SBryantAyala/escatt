@@ -16,6 +16,7 @@ import cambiosDirectorRouter from "./routes/cambios-director.js";
 import cambiosTituloRouter from "./routes/cambios-titulo.js";
 import directoresExternosRouter from "./routes/directores-externos.js";
 import sesionesRouter from "./routes/sesiones.js";
+import calendarioRouter from "./routes/calendario.js";
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use("/api/cambios-director", cambiosDirectorRouter);
 app.use("/api/cambios-titulo", cambiosTituloRouter);
 app.use("/api/directores-externos", directoresExternosRouter);
 app.use("/api/sesiones", sesionesRouter);
+app.use("/api/calendario", calendarioRouter);
 
 // Punto único para registrar las rutas de cada pantalla.
 // Cada integrante agrega aquí SU router desde su rama feature/*:
