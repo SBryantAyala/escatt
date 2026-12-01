@@ -9,9 +9,8 @@ import { registrarBitacora } from "../lib/usuarios.js";
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 
-function periodoValido(periodo) {
-  return typeof periodo === "string" && periodo.trim() && periodo.trim().length <= 20;
-}
+const FORMATO_PERIODO = /^[0-9]{2}([0-9]{2})?[-/][12]$/;
+const ERROR_PERIODO = "Periodo inválido: usa año de 2 o 4 dígitos y semestre 1 o 2, por ejemplo 2026-2 o 26-2";
 
 function fechaValida(fecha) {
   if (typeof fecha !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha.startsWith("0000")) return false;
@@ -56,9 +55,11 @@ async function obtenerCalendario(client, periodo, verBorrador) {
        UNION SELECT periodo FROM protocolos
        UNION SELECT periodo FROM calendario_periodo WHERE publicado_en IS NOT NULL
      ), vigente AS (
-       SELECT periodo FROM periodos
-        WHERE periodo ~ '^[0-9]{4}[-/][12]$'
-        ORDER BY replace(periodo, '/', '-') DESC, periodo
+       SELECT p.periodo FROM periodos p
+       LEFT JOIN calendario_periodo c ON c.periodo = p.periodo AND c.publicado_en IS NOT NULL
+        WHERE p.periodo ~ $4
+        ORDER BY replace(CASE WHEN length(p.periodo) = 4 THEN '20' || p.periodo ELSE p.periodo END, '/', '-') DESC,
+                 (c.publicado_en IS NOT NULL) DESC, length(p.periodo) DESC, p.periodo
         LIMIT 1
      )
      SELECT c.periodo, c.publicado_en, c.publicado_por,
@@ -71,14 +72,14 @@ async function obtenerCalendario(client, periodo, verBorrador) {
       WHERE c.periodo = COALESCE($1, (SELECT periodo FROM vigente))
         AND ($2 OR c.publicado_en IS NOT NULL)
       GROUP BY c.periodo`,
-    [periodo, verBorrador, ETAPAS],
+    [periodo, verBorrador, ETAPAS, FORMATO_PERIODO.source],
   );
   return rows[0];
 }
 
 router.get("/", ruta(async (req, res) => {
   const { periodo } = req.query;
-  if (periodo !== undefined && !periodoValido(periodo)) {
+  if (periodo !== undefined && !(typeof periodo === "string" && periodo.trim() && periodo.trim().length <= 20)) {
     return res.status(400).json({ error: "periodo debe ser texto (máx. 20 caracteres)" });
   }
   const calendario = await obtenerCalendario(pool, periodo?.trim(), tieneRol(req.usuario, ...ROLES_CATT));
@@ -97,7 +98,7 @@ async function bloquearCalendario(client, periodo) {
 
 router.put("/:periodo", requiereRol("catt_ejecutivo"), ruta(async (req, res) => {
   const periodo = req.params.periodo.trim();
-  if (!periodoValido(periodo)) return res.status(400).json({ error: "periodo es obligatorio (máx. 20 caracteres)" });
+  if (!FORMATO_PERIODO.test(periodo)) return res.status(400).json({ error: ERROR_PERIODO });
   const actividades = req.body?.actividades;
   const error = validarActividades(actividades);
   if (error) return res.status(400).json({ error });
@@ -121,7 +122,7 @@ router.put("/:periodo", requiereRol("catt_ejecutivo"), ruta(async (req, res) => 
 
 router.post("/:periodo/publicar", requiereRol("catt_ejecutivo"), ruta(async (req, res) => {
   const periodo = req.params.periodo.trim();
-  if (!periodoValido(periodo)) return res.status(400).json({ error: "periodo es obligatorio (máx. 20 caracteres)" });
+  if (!FORMATO_PERIODO.test(periodo)) return res.status(400).json({ error: ERROR_PERIODO });
 
   const resultado = await enTransaccion(async (client) => {
     const encabezado = await bloquearCalendario(client, periodo);

@@ -82,6 +82,8 @@ try {
 
   console.log("A. Permisos, fechas y reemplazo del borrador");
   verificar(await llamar("GET", consultaPeriodo), 401, "requiere sesión");
+  verificar(await llamar("PUT", "/calendario/2026-3", ejecutivo, { actividades: actividades(7) }), 400, "semestre inválido", /Periodo inválido/);
+  verificar(await llamar("POST", "/calendario/202-1/publicar", ejecutivo), 400, "año inválido", /Periodo inválido/);
   for (const [rol, token] of Object.entries({ auxiliar, consulta, docente, alumno })) {
     verificar(await guardar(actividades(7), token), 403, `${rol} no guarda`);
     verificar(await llamar("POST", publicar, token), 403, `${rol} no publica`);
@@ -134,6 +136,15 @@ try {
   verificar(await llamar("GET", consultaPeriodo, docente), 200, "docente ve calendario publicado");
   const vigente = verificar(await llamar("GET", "/calendario", alumno), 200, "lectura del periodo vigente");
   assert.equal(vigente.periodo, periodo);
+  assert.equal(vigente.periodo, "2026-2");
+
+  for (const [otroPeriodo, esperado] of [["26-1", periodo], ["2027/1", "2027/1"], ["28-1", "28-1"]]) {
+    const ruta = `/calendario/${encodeURIComponent(otroPeriodo)}`;
+    verificar(await llamar("PUT", ruta, ejecutivo, { actividades: actividades(7) }), 200, `guardar ${otroPeriodo}`);
+    verificar(await llamar("POST", `${ruta}/publicar`, ejecutivo), 200, `publicar ${otroPeriodo}`);
+    const actual = verificar(await llamar("GET", "/calendario", alumno), 200, `vigente con ${otroPeriodo}`);
+    assert.equal(actual.periodo, esperado);
+  }
 
   console.log("C. Ventanas de registro, asignación y evaluación");
   const director = await idDe("roberto.mendoza@ipn.mx");
