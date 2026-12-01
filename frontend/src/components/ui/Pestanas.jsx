@@ -66,7 +66,7 @@ export default function Pestanas({ pestanas, activa, onCambiar, idBase = "pestan
             aria-controls={`${idBase}-panel-${p.id}`}
             tabIndex={esActiva ? 0 : -1}
             onClick={() => onCambiar(p.id)}
-            className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+            className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${
               esActiva
                 ? "text-white shadow-md shadow-[#1878B6]/30"
                 : "border border-slate-200 text-slate-600 hover:bg-slate-50"

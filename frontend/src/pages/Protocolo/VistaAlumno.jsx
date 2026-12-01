@@ -5,7 +5,7 @@ import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
 import { AZUL_MEDIO } from "../../lib/theme";
-import { claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
+import { claseArchivo, claseBotonSecundario, claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 // Pantalla: elegibilidad del alumno para TT (HU-12). Sube evidencia
@@ -130,7 +130,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
               type="file"
               accept=".pdf,.jpg,.jpeg,.png"
               disabled={enviando}
-              className={`${claseInput} px-3 py-2.5 file:mr-3 file:rounded-full file:border-0 file:bg-blue-100 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-blue-700`}
+              className={claseArchivo}
             />
           </label>
         </div>
@@ -187,7 +187,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
                   <button
                     type="button"
                     onClick={() => verEvidencia(r)}
-                    className="min-h-10 shrink-0 rounded-full border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className={`shrink-0 ${claseBotonSecundario}`}
                   >
                     {externa ? "Ver mi carta" : "Ver mi kárdex"}
                   </button>
