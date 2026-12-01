@@ -285,7 +285,7 @@ function MiAcademia({ usuario, academias, turnados, esPresidente }) {
 
         {esPresidente && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Protocolos turnados</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Protocolos turnados</p>
             {turnados.error ? (
               <p className="mt-2 text-sm text-red-700">No se pudieron cargar. {turnados.error}</p>
             ) : !turnados.datos ? (
@@ -294,7 +294,7 @@ function MiAcademia({ usuario, academias, turnados, esPresidente }) {
               <dl className="mt-2 grid grid-cols-3 gap-2">
                 {resumenPresidente.map((r) => (
                   <div key={r.etiqueta} className="flex flex-col-reverse justify-end rounded-xl bg-slate-50 px-3 py-2.5">
-                    <dt className="mt-0.5 text-xs leading-snug text-slate-500">{r.etiqueta}</dt>
+                    <dt className="mt-0.5 text-xs leading-snug text-slate-600">{r.etiqueta}</dt>
                     <dd className="text-xl font-bold tabular-nums text-slate-800">{r.valor}</dd>
                   </div>
                 ))}
@@ -332,7 +332,7 @@ export default function InicioDocente({ usuario }) {
           id="inicio-pendientes"
           extra={
             asignados.length > 0 && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-600">
                 Entregaste {entregadas} de {asignados.length} {asignados.length === 1 ? "evaluación" : "evaluaciones"}
               </span>
             )

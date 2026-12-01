@@ -27,12 +27,12 @@ export function ObservacionesAnteriores({ observaciones, titulo = "Observaciones
   if (!observaciones?.length) return null;
   return (
     <div className="mt-3 rounded-xl bg-slate-50 p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{titulo}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{titulo}</p>
       <ul className="mt-2 space-y-2">
         {observaciones.map((o, i) => (
           <li key={i} className="text-sm text-slate-700">
             <span className="font-semibold">{o.sinodal}</span>
-            <span className="text-slate-500">
+            <span className="text-slate-600">
               {" "}
               ({DICTAMEN[o.dictamen] ?? o.dictamen}, ronda {o.ronda}){o.observaciones ? ": " : ""}
             </span>

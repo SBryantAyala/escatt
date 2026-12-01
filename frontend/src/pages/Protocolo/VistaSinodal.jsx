@@ -75,7 +75,7 @@ function FormularioEvaluacion({ protocolo, onEntregada }) {
           {Object.entries(DICTAMENES).map(([valor, { etiqueta }]) => (
             <label
               key={valor}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${
+              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold transition has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-500 ${
                 dictamen === valor
                   ? valor === "aprobado"
                     ? "border-emerald-300 bg-emerald-50 text-emerald-800"
@@ -125,7 +125,7 @@ function FormularioEvaluacion({ protocolo, onEntregada }) {
         >
           Entregar evaluación
         </button>
-        <p className="text-xs text-slate-500">Una vez entregada no podrás modificarla.</p>
+        <p className="text-xs text-slate-600">Una vez entregada no podrás modificarla.</p>
       </div>
 
       <DialogoConfirmacion
