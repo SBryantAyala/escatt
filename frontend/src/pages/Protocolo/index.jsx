@@ -34,8 +34,10 @@ export default function ProtocoloPage({ actor }) {
   const [protocoloActual, setProtocoloActual] = useState(null);
 
   if (tieneRol(actor, "alumno")) {
-    const esNoAprobadoR1 = protocoloActual?.estado === "no_aprobado" && protocoloActual?.ronda === 1;
-    const admiteOtrasSolicitudes = ["registrado", "en_evaluacion", "aprobado"].includes(protocoloActual?.estado);
+    const soyResponsable = Boolean(protocoloActual && protocoloActual.alumno?.id === actor?.id);
+    const esNoAprobadoR1 = soyResponsable && protocoloActual.estado === "no_aprobado" && protocoloActual.ronda === 1;
+    const admiteOtrasSolicitudes =
+      soyResponsable && ["registrado", "en_evaluacion", "aprobado"].includes(protocoloActual.estado);
 
     return (
       <div className="space-y-8">

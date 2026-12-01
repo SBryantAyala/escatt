@@ -73,6 +73,7 @@ export default function CambioDirector({ actor }) {
   // alumno; solo cuenta la del protocolo vigente.
   const pendiente = solicitudes.find((s) => s.estado === "pendiente" && s.protocolo.id === protocolo.id);
   const soyResponsable = protocolo.alumno.id === actor?.id;
+  if (!soyResponsable) return null;
   const docentesExcluidos = new Set(
     [...protocolo.directores.filter((d) => !d.externo), ...protocolo.sinodales].map((p) => p.id),
   );
@@ -144,13 +145,9 @@ export default function CambioDirector({ actor }) {
 
       {pendiente ? (
         <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          {soyResponsable ? "Tu solicitud" : "La solicitud de tu equipo"} para sustituir a{" "}
-          {nombreDirector(pendiente.director_saliente)} por {nombreDirector(pendiente.director_propuesto)} está en
-          revisión. No se puede enviar otra hasta que la CATT la resuelva.
-        </p>
-      ) : !soyResponsable ? (
-        <p className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-          Solo el responsable del equipo ({protocolo.alumno.nombre}) puede solicitar el cambio de director.
+          Tu solicitud para sustituir a {nombreDirector(pendiente.director_saliente)} por{" "}
+          {nombreDirector(pendiente.director_propuesto)} está en revisión. No se puede enviar otra hasta que la CATT la
+          resuelva.
         </p>
       ) : (
         <form
