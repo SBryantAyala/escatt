@@ -4,8 +4,15 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
-import { AZUL_MEDIO } from "../../lib/theme";
-import { claseArchivo, claseBotonSecundario, claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
+import {
+  claseArchivo,
+  claseBotonPrimarioBase,
+  claseBotonSecundario,
+  claseIconoSecundario,
+  claseInput,
+  claseLabel,
+  claseTituloSecundario,
+} from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 // Pantalla: elegibilidad del alumno para TT (HU-12). Sube evidencia
@@ -123,7 +130,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
           </label>
           <label className="block min-w-0">
             <span className={claseLabel}>
-              {externa ? "Carta de participación" : "Kárdex"} (PDF, JPG o PNG)
+              {externa ? "Carta de participación" : "Kárdex"} (PDF, JPG o PNG, máx. 10 MB)
             </span>
             <input
               ref={inputArchivoRef}
@@ -137,8 +144,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
         <button
           type="submit"
           disabled={enviando}
-          className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full px-6 text-sm font-bold text-white shadow-md transition hover:shadow-lg disabled:opacity-60"
-          style={{ backgroundColor: AZUL_MEDIO }}
+          className={`mt-5 inline-flex min-h-12 items-center gap-2 px-6 font-bold shadow-md hover:shadow-lg ${claseBotonPrimarioBase}`}
         >
           {enviando ? "Enviando…" : "Subir evidencia"}
         </button>
