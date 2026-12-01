@@ -159,7 +159,7 @@ export default function VistaDirector({ encabezado = true, activo = true, onCarg
             const directoresTexto = formatearDirectores(p.directores, usuario?.id);
             const resumen = p.resumen || p.versiones?.at(-1)?.resumen || null;
             const totalSinodales = Array.isArray(p.sinodales) ? p.sinodales.length : 0;
-            const evaluados = totalSinodales > 0 ? p.sinodales.filter((s) => s.dictamen).length : 0;
+            const evaluados = totalSinodales > 0 ? p.sinodales.filter((s) => s.entrego).length : 0;
             return (
               <li
                 key={p.id}

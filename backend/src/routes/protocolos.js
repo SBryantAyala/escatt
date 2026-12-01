@@ -302,8 +302,8 @@ async function observacionesPorProtocolo(client, protocoloIds) {
 }
 
 // GET /api/protocolos/dirigidos -> protocolos donde la persona autenticada
-// es director (uno de los dos), con su alumno, su estado y, si aplica, las
-// observaciones. Solo cuentas con perfil de docente (HU-25).
+// es director (uno de los dos), con la Academia, el avance de la evaluación
+// y, si aplica, las observaciones. Solo cuentas con perfil de docente (HU-25).
 //
 // No recibe parámetros: el filtro sale siempre de la sesión, así que nadie
 // puede pedir los protocolos de otro director.
@@ -315,15 +315,22 @@ router.get(
     }
 
     const { rows } = await pool.query(
-      `SELECT p.id, p.titulo, p.estado, p.ronda, p.creado_en,
+      `SELECT p.id, p.titulo, p.resumen, p.estado, p.ronda, p.creado_en,
               a.boleta, ${sqlCarreraVisible("a")} AS carrera,
               u.nombre, u.apellido_paterno, u.apellido_materno,
+              ac.id AS academia_id, ac.nombre AS academia_nombre,
+              -- Ordenar por entrega evita asociar posiciones con los sinodales.
+              (SELECT json_agg(json_build_object('entrego', s.dictamen IS NOT NULL)
+                               ORDER BY (s.dictamen IS NOT NULL))
+                 FROM protocolo_sinodales s
+                WHERE s.protocolo_id = p.id) AS sinodales,
               ${SQL_DIRECTORES} AS directores,
               ${sqlIntegrantes("p")}
          FROM protocolo_directores pd
          JOIN protocolos p ON p.id = pd.protocolo_id
          JOIN alumnos a    ON a.usuario_id = p.alumno_id
          JOIN usuarios u   ON u.id = p.alumno_id
+         LEFT JOIN academias ac ON ac.id = p.academia_id
         WHERE pd.docente_id = $1
         ORDER BY p.creado_en DESC, p.id DESC`,
       [req.usuario.id],
@@ -350,6 +357,9 @@ router.get(
           integrantes: r.integrantes ?? [],
           directores: r.directores ?? [],
           observaciones: observaciones.get(r.id) ?? [],
+          resumen: r.resumen,
+          academia: r.academia_id ? { id: r.academia_id, nombre: r.academia_nombre } : null,
+          sinodales: r.sinodales ?? [],
         })),
       ),
     );
