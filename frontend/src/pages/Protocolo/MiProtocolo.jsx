@@ -107,7 +107,7 @@ function siguientePaso(protocolo, soyResponsable, estadoElegibilidad) {
           }
         : { texto: `Esperando a que ${protocolo.alumno.nombre} corrija y reenvíe.` };
     case "baja":
-      return { texto: "Tu protocolo causó baja. Consulta con la CATT los pasos a seguir." };
+      return { texto: "Tu protocolo causó baja. Consulta con la CATT los siguientes pasos." };
     default:
       return null;
   }
