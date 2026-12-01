@@ -6,7 +6,7 @@ import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
 import { claveDirector, nombreDirector, ordenarPorNombre, separarClave } from "../../lib/directores";
 import FormDirectorExterno from "./FormDirectorExterno";
-import { claseArchivo, claseBotonPrimarioBase, claseBotonSecundario, claseInput, claseLabel } from "./estilos";
+import { claseArchivo, claseBotonPrimarioBase, claseBotonSecundario, claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 const ESTADOS_VIGENTES = ["registrado", "en_evaluacion", "aprobado"];
@@ -133,11 +133,11 @@ export default function CambioDirector({ actor }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#1878B6]">
-          <IconoDocumento className="h-6 w-6" />
+        <span className={claseIconoSecundario}>
+          <IconoDocumento className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Cambio de director</h2>
+          <h2 className={claseTituloSecundario}>Cambio de director</h2>
           <p className="mt-1 text-sm text-slate-500">Solicita sustituir a uno de los directores de tu protocolo</p>
         </div>
       </div>

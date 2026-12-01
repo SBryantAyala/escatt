@@ -5,6 +5,7 @@ export const ESTADOS_PROTOCOLO = {
   en_evaluacion: { etiqueta: "En evaluación", variante: "alerta" },
   aprobado: { etiqueta: "Aprobado", variante: "exito" },
   no_aprobado: { etiqueta: "No aprobado", variante: "peligro" },
+  baja: { etiqueta: "Baja", variante: "peligro" },
 };
 
 export const estadoDe = (clave) => ESTADOS_PROTOCOLO[clave] ?? { etiqueta: clave, variante: "neutro" };

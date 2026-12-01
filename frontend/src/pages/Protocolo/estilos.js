@@ -13,3 +13,9 @@ export const claseBotonPrimarioBase =
   "rounded-full bg-[#1878B6] text-sm font-semibold text-white transition hover:bg-[#0F5C8C] disabled:opacity-60";
 
 export const claseBotonPrimario = `min-h-11 px-5 ${claseBotonPrimarioBase}`;
+
+// Encabezados de las secciones secundarias de una pantalla (la principal usa
+// text-2xl). Ícono más chico para que la jerarquía se note.
+export const claseTituloSecundario = "text-lg font-bold text-slate-900";
+export const claseIconoSecundario =
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-[#1878B6]";

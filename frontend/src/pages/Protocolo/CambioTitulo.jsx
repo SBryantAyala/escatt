@@ -4,7 +4,7 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
-import { claseBotonPrimarioBase } from "./estilos";
+import { claseBotonPrimarioBase, claseIconoSecundario, claseTituloSecundario } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 const ESTADOS = {
@@ -31,7 +31,7 @@ const AVISO_REINICIO = {
   en_evaluacion:
     "Si la CATT lo aprueba, la evaluación vuelve a empezar: los dictámenes que ya hayan entregado tus sinodales se archivan y cada uno evalúa de nuevo.",
   no_aprobado:
-    "Si la CATT lo aprueba, tu protocolo vuelve a evaluación con los mismos sinodales, que lo evalúan de nuevo con el título nuevo.",
+    "Si la CATT lo aprueba, tu protocolo vuelve a evaluación con los mismos sinodales, que lo evalúan de nuevo con el título nuevo. Cuenta como tu única corrección y reenvío. Si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal.",
 };
 
 export default function CambioTitulo({ actor }) {
@@ -79,10 +79,11 @@ export default function CambioTitulo({ actor }) {
   // alumno; solo cuenta la de su protocolo actual.
   const pendiente = solicitudes.find((s) => s.estado === "pendiente" && s.protocolo.id === protocolo.id);
   const soyResponsable = protocolo.alumno.id === actor?.id;
-  const puedeSolicitar = protocolo.estado !== "aprobado";
-  // Con el protocolo aprobado el título ya no cambia (Art. 44); solo se
-  // muestra la sección si hay historial que consultar.
-  if (!puedeSolicitar && solicitudes.length === 0) return null;
+  const puedeSolicitar = ESTADOS_CAMBIABLES.includes(protocolo.estado);
+  // Solo el responsable, y solo si el estado lo admite: con el protocolo
+  // aprobado el título ya no cambia (Art. 44), ni en baja (HU-23). A los demás
+  // no se les muestra la sección.
+  if (!soyResponsable || !puedeSolicitar) return null;
 
   async function enviar(e) {
     e.preventDefault();
@@ -124,11 +125,11 @@ export default function CambioTitulo({ actor }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#1878B6]">
-          <IconoDocumento className="h-6 w-6" />
+        <span className={claseIconoSecundario}>
+          <IconoDocumento className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Cambio de título</h2>
+          <h2 className={claseTituloSecundario}>Cambio de título</h2>
           <p className="mt-1 text-sm text-slate-500">
             Si tus sinodales o directores observaron el título, solicita cambiarlo y presentarlo de nuevo
           </p>
@@ -137,19 +138,11 @@ export default function CambioTitulo({ actor }) {
 
       {pendiente ? (
         <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          {soyResponsable ? "Tu solicitud" : "La solicitud de tu equipo"} para cambiar el título a «{pendiente.titulo_propuesto}» está en revisión. No puedes enviar otra
+          Tu solicitud para cambiar el título a «{pendiente.titulo_propuesto}» está en revisión. No puedes enviar otra
           hasta que la CATT la resuelva.
         </p>
-      ) : (
-        puedeSolicitar &&
-        !soyResponsable && (
-          <p className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-            Solo el responsable del equipo ({protocolo.alumno.nombre}) puede solicitar el cambio de título. Aquí verás
-            el resultado.
-          </p>
-        )
-      )}
-      {!pendiente && puedeSolicitar && soyResponsable && (
+      ) : null}
+      {!pendiente && (
           <form
             onSubmit={enviar}
             noValidate
@@ -159,7 +152,7 @@ export default function CambioTitulo({ actor }) {
               <span className="font-semibold text-slate-800">Título actual: </span>
               {protocolo.titulo}
             </p>
-            <p className="mt-2 text-sm text-slate-500">{AVISO_REINICIO[protocolo.estado]}</p>
+            <p className="mt-2 text-sm text-slate-700">{AVISO_REINICIO[protocolo.estado]}</p>
 
             <label className="mt-4 block">
               <span className={claseLabel}>Nuevo título</span>

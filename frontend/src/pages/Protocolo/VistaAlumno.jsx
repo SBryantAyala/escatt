@@ -5,7 +5,7 @@ import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
 import { AZUL_MEDIO } from "../../lib/theme";
-import { claseInput, claseLabel } from "./estilos";
+import { claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 // Pantalla: elegibilidad del alumno para TT (HU-12). Sube evidencia
@@ -76,18 +76,13 @@ export default function VistaAlumno({ actor, onEnviado }) {
     );
   }
 
-  return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#1878B6]">
-          <IconoDocumento className="h-6 w-6" />
-        </span>
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Elegibilidad para Trabajo Terminal</h2>
-          <p className="mt-1 text-sm text-slate-500">Sube tu evidencia y revisa el estado de tu solicitud</p>
-        </div>
-      </div>
+  const ultima = historial?.[0];
+  // Ya elegible: la sección se pliega (con su estado en el título) para que no
+  // compita con el protocolo; se puede abrir para ver el historial o subir otra.
+  const plegada = ultima?.estado === "elegible";
 
+  const contenido = (
+    <>
       {externa ? (
         <div className="mt-6 rounded-2xl border border-sky-100 bg-sky-50/60 p-5 text-sm text-slate-700">
           <p className="font-semibold text-slate-800">Participación como alumno de otra escuela</p>
@@ -202,6 +197,44 @@ export default function VistaAlumno({ actor, onEnviado }) {
           })}
         </div>
       )}
+    </>
+  );
+
+  if (plegada) {
+    return (
+      <details className="group min-w-0 rounded-2xl border border-slate-200 bg-white">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 [&::-webkit-details-marker]:hidden">
+          <span className={claseIconoSecundario}>
+            <IconoDocumento className="h-5 w-5" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <h2 className={claseTituloSecundario}>Elegibilidad para Trabajo Terminal</h2>
+            <Etiqueta variante={ESTADOS.elegible.variante}>
+              {ESTADOS.elegible.etiqueta} · {ultima.periodo}
+            </Etiqueta>
+          </span>
+          <span aria-hidden="true" className="text-slate-500 transition group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <div className="border-t border-slate-100 px-4 pb-5">{contenido}</div>
+      </details>
+    );
+  }
+
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-3">
+        <span className={claseIconoSecundario}>
+          <IconoDocumento className="h-5 w-5" />
+        </span>
+        <div>
+          <h2 className={claseTituloSecundario}>Elegibilidad para Trabajo Terminal</h2>
+          <p className="mt-1 text-sm text-slate-600">Sube tu evidencia y revisa el estado de tu solicitud</p>
+        </div>
+      </div>
+
+      {contenido}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import multer from "multer";
 
 import { enTransaccion, pool } from "../db/index.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
-import { aplicarDictamen } from "../lib/dictamen.js";
+import { aplicarDictamen, archivarEvaluaciones, guardarVersionInicial } from "../lib/dictamen.js";
 import { sqlCarreraVisible } from "../lib/alumnos.js";
 import {
   ESTADOS_VIGENTES,
@@ -17,9 +17,11 @@ import {
   listaDeCorreos,
   parsearLista,
   periodoElegibleDe,
+  protocoloPorCorregirDe,
   protocoloVigenteDe,
   sqlIntegrantes,
   validarEquipo,
+  validarReingreso,
 } from "../lib/equipo.js";
 import { ROLES_STAFF, tieneRol } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
@@ -30,6 +32,7 @@ import { registrarBitacora } from "../lib/usuarios.js";
 //   HU-19  el Secretario Ejecutivo lo turna a una Academia (PATCH /:id/academia)
 //   HU-20  el Presidente de esa Academia asigna 3 sinodales (PUT /:id/sinodales)
 //   HU-21  cada sinodal entrega su evaluación (GET /por-evaluar, POST /:id/evaluacion)
+//   HU-23  el responsable corrige y reenvía uno no aprobado (POST /:id/reenvio)
 //   HU-25  el director consulta los protocolos que dirige (GET /dirigidos)
 // El contrato completo (formas de request/response) está en docs/api-protocolos.md.
 const router = Router();
@@ -40,8 +43,14 @@ router.use(autenticar, exigeCambioResuelto);
 const ROLES_CONSULTA = ["admin_sistema", ...ROLES_STAFF];
 
 // Un alumno con un protocolo vigente (ESTADOS_VIGENTES, de lib/equipo.js) no
-// puede registrar otro ni sumarse a uno. Uno "no_aprobado" se corrige y
-// reenvía (HU-23).
+// puede registrar otro ni sumarse a uno. Uno "no_aprobado" en la ronda 1 se
+// corrige y reenvía una sola vez (HU-23, POST /:id/reenvio): vuelve a
+// evaluación en la ronda 2 y, si sale otra vez no aprobado, causa "baja".
+
+// HU-23: con un protocolo no aprobado que aún se puede corregir y reenviar no
+// se registra otro (ni como responsable ni como integrante de ese equipo).
+const MSG_POR_CORREGIR =
+  "Tu protocolo no aprobado todavía se puede corregir y reenviar; no puedes registrar otro mientras tanto";
 
 const SINODALES_POR_PROTOCOLO = 3;
 const MAX_DIRECTORES = 2;
@@ -112,7 +121,7 @@ const SQL_DIRECTORES = `(SELECT json_agg(
     WHERE d.protocolo_id = p.id)`;
 
 const SELECT_FICHA = `
-  SELECT p.id, p.titulo, p.resumen, p.periodo, p.estado, p.creado_en,
+  SELECT p.id, p.titulo, p.resumen, p.periodo, p.estado, p.ronda, p.creado_en,
          (p.visto_bueno_archivo IS NOT NULL) AS tiene_visto_bueno,
          p.academia_asignada_en,
          p.alumno_id, a.boleta, ${sqlCarreraVisible("a")} AS carrera,
@@ -150,6 +159,7 @@ function serializarFicha(r) {
     resumen: r.resumen,
     periodo: r.periodo,
     estado: r.estado,
+    ronda: r.ronda,
     creado_en: r.creado_en,
     tiene_visto_bueno: r.tiene_visto_bueno,
     // id de la solicitud de cambio de título con el protocolo corregido
@@ -174,6 +184,72 @@ function serializarFicha(r) {
 async function obtenerFila(id, client = pool) {
   const { rows } = await client.query(`${SELECT_FICHA} WHERE p.id = $1`, [id]);
   return rows[0] ?? null;
+}
+
+// HU-23: versiones de cada ronda y observaciones archivadas de rondas
+// anteriores, por protocolo. Las archivadas de la ronda en curso (p. ej. de
+// un sinodal sustituido en la ronda 2) se ocultan mientras no hay dictamen,
+// igual que las evaluaciones vigentes.
+async function versionesYAnteriores(client, protocolos) {
+  const versiones = new Map();
+  const anteriores = new Map();
+  const ids = protocolos.map((p) => p.id);
+  if (ids.length === 0) return { versiones, anteriores };
+
+  const { rows: vers } = await client.query(
+    `SELECT protocolo_id, ronda, titulo, resumen, (archivo IS NOT NULL) AS tiene_archivo, enviado_en
+       FROM protocolo_versiones WHERE protocolo_id = ANY($1)
+      ORDER BY protocolo_id, ronda`,
+    [ids],
+  );
+  for (const v of vers) {
+    if (!versiones.has(v.protocolo_id)) versiones.set(v.protocolo_id, []);
+    versiones.get(v.protocolo_id).push({
+      ronda: v.ronda,
+      titulo: v.titulo,
+      resumen: v.resumen,
+      tiene_archivo: v.tiene_archivo,
+      enviado_en: v.enviado_en,
+    });
+  }
+
+  const { rows: hist } = await client.query(
+    `SELECT h.protocolo_id, h.ronda, h.dictamen, h.observaciones, h.evaluado_en,
+            concat_ws(' ', u.nombre, u.apellido_paterno, u.apellido_materno) AS sinodal
+       FROM protocolo_evaluaciones_historial h
+       JOIN protocolos p ON p.id = h.protocolo_id
+       JOIN usuarios u   ON u.id = h.docente_id
+      WHERE h.protocolo_id = ANY($1)
+        AND NOT (p.estado IN ('registrado', 'en_evaluacion') AND h.ronda = p.ronda)
+      ORDER BY h.protocolo_id, h.ronda, h.evaluado_en, h.id`,
+    [ids],
+  );
+  for (const h of hist) {
+    if (!anteriores.has(h.protocolo_id)) anteriores.set(h.protocolo_id, []);
+    anteriores.get(h.protocolo_id).push({
+      sinodal: h.sinodal,
+      dictamen: h.dictamen,
+      observaciones: h.observaciones,
+      evaluado_en: h.evaluado_en,
+      ronda: h.ronda,
+    });
+  }
+  return { versiones, anteriores };
+}
+
+// Agrega versiones y observaciones_anteriores a fichas ya serializadas.
+async function conHistorial(fichas, client = pool) {
+  const { versiones, anteriores } = await versionesYAnteriores(client, fichas);
+  return fichas.map((f) => ({
+    ...f,
+    versiones: versiones.get(f.id) ?? [],
+    observaciones_anteriores: anteriores.get(f.id) ?? [],
+  }));
+}
+
+async function fichaCompleta(id) {
+  const [ficha] = await conHistorial([serializarFicha(await obtenerFila(id))]);
+  return ficha;
 }
 
 // ¿Quién puede ver un protocolo? Personal CATT/admin, los alumnos del equipo, sus
@@ -206,7 +282,7 @@ async function observacionesPorProtocolo(client, protocoloIds) {
        JOIN protocolos p ON p.id = s.protocolo_id
        JOIN usuarios u ON u.id = s.docente_id
       WHERE s.protocolo_id = ANY($1)
-        AND p.estado IN ('aprobado', 'no_aprobado')
+        AND p.estado IN ('aprobado', 'no_aprobado', 'baja')
         AND s.dictamen IS NOT NULL
         AND nullif(btrim(s.observaciones), '') IS NOT NULL
       ORDER BY s.evaluado_en, s.docente_id`,
@@ -238,7 +314,7 @@ router.get(
     }
 
     const { rows } = await pool.query(
-      `SELECT p.id, p.titulo, p.estado, p.creado_en,
+      `SELECT p.id, p.titulo, p.estado, p.ronda, p.creado_en,
               a.boleta, ${sqlCarreraVisible("a")} AS carrera,
               u.nombre, u.apellido_paterno, u.apellido_materno,
               ${SQL_DIRECTORES} AS directores,
@@ -258,20 +334,23 @@ router.get(
     );
 
     res.json(
-      rows.map((r) => ({
-        id: r.id,
-        titulo: r.titulo,
-        estado: r.estado,
-        creado_en: r.creado_en,
-        alumno: {
-          nombre: [r.nombre, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(" "),
-          boleta: r.boleta,
-          carrera: r.carrera,
-        },
-        integrantes: r.integrantes ?? [],
-        directores: r.directores ?? [],
-        observaciones: observaciones.get(r.id) ?? [],
-      })),
+      await conHistorial(
+        rows.map((r) => ({
+          id: r.id,
+          titulo: r.titulo,
+          estado: r.estado,
+          ronda: r.ronda,
+          creado_en: r.creado_en,
+          alumno: {
+            nombre: [r.nombre, r.apellido_paterno, r.apellido_materno].filter(Boolean).join(" "),
+            boleta: r.boleta,
+            carrera: r.carrera,
+          },
+          integrantes: r.integrantes ?? [],
+          directores: r.directores ?? [],
+          observaciones: observaciones.get(r.id) ?? [],
+        })),
+      ),
     );
   }),
 );
@@ -285,6 +364,36 @@ const MAX_OBSERVACIONES = 5000;
 
 async function alRegistrarEvaluacion(client, protocoloId) {
   await aplicarDictamen(client, protocoloId);
+}
+
+// Para el sinodal (HU-23): las versiones del protocolo y, en la ronda 2, SU
+// evaluación de la ronda anterior que se archivó al reenviar (null si su
+// aprobación se conservó o si no había evaluado). No incluye las de los otros
+// sinodales.
+async function paraSinodal(fichas, docenteId, client = pool) {
+  const { versiones } = await versionesYAnteriores(client, fichas);
+  const ids = fichas.map((f) => f.id);
+  const { rows } = ids.length
+    ? await client.query(
+        `SELECT DISTINCT ON (h.protocolo_id) h.protocolo_id, h.dictamen, h.observaciones, h.evaluado_en, h.ronda
+           FROM protocolo_evaluaciones_historial h
+           JOIN protocolos p ON p.id = h.protocolo_id
+          WHERE h.docente_id = $1 AND h.protocolo_id = ANY($2) AND h.ronda < p.ronda
+          ORDER BY h.protocolo_id, h.archivada_en DESC, h.id DESC`,
+        [docenteId, ids],
+      )
+    : { rows: [] };
+  const anterior = new Map(rows.map((r) => [r.protocolo_id, r]));
+  return fichas.map((f) => {
+    const a = anterior.get(f.id);
+    return {
+      ...f,
+      versiones: versiones.get(f.id) ?? [],
+      mi_evaluacion_anterior: a
+        ? { dictamen: a.dictamen, observaciones: a.observaciones, evaluado_en: a.evaluado_en, ronda: a.ronda }
+        : null,
+    };
+  });
 }
 
 // GET /api/protocolos/por-evaluar -> protocolos donde la persona es sinodal,
@@ -311,15 +420,18 @@ router.get(
     );
     const porProtocolo = new Map(propias.map((e) => [e.protocolo_id, e]));
     res.json(
-      rows.map((r) => {
-        const e = porProtocolo.get(r.id);
-        return {
-          ...serializarFicha(r),
-          mi_evaluacion: e?.dictamen
-            ? { dictamen: e.dictamen, observaciones: e.observaciones, evaluado_en: e.evaluado_en }
-            : null,
-        };
-      }),
+      await paraSinodal(
+        rows.map((r) => {
+          const e = porProtocolo.get(r.id);
+          return {
+            ...serializarFicha(r),
+            mi_evaluacion: e?.dictamen
+              ? { dictamen: e.dictamen, observaciones: e.observaciones, evaluado_en: e.evaluado_en }
+              : null,
+          };
+        }),
+        req.usuario.id,
+      ),
     );
   }),
 );
@@ -375,7 +487,7 @@ router.post(
     });
     if (resultado) return res.status(resultado.status).json({ error: resultado.error });
 
-    const ficha = serializarFicha(await obtenerFila(id));
+    const [ficha] = await paraSinodal([serializarFicha(await obtenerFila(id))], req.usuario.id);
     const { rows } = await pool.query(
       "SELECT dictamen, observaciones, evaluado_en FROM protocolo_sinodales WHERE protocolo_id = $1 AND docente_id = $2",
       [id, req.usuario.id],
@@ -404,7 +516,9 @@ router.get(
       pool,
       rows.map((r) => r.id),
     );
-    res.json(rows.map((r) => ({ ...serializarFicha(r), observaciones: observaciones.get(r.id) ?? [] })));
+    res.json(
+      await conHistorial(rows.map((r) => ({ ...serializarFicha(r), observaciones: observaciones.get(r.id) ?? [] }))),
+    );
   }),
 );
 
@@ -446,7 +560,7 @@ router.post(
       return res.status(400).json({ error: "Ese correo es el tuyo; ya eres parte del equipo" });
     }
     const periodo = await periodoElegibleDe(pool, req.usuario.id);
-    if (!periodo || (await protocoloVigenteDe(pool, req.usuario.id))) {
+    if (!periodo || (await protocoloVigenteDe(pool, req.usuario.id)) || (await protocoloPorCorregirDe(pool, req.usuario.id))) {
       return res.status(409).json({ error: "Solo puedes armar un equipo si puedes registrar un protocolo" });
     }
     const v = await validarEquipo(pool, correos, { periodo });
@@ -523,6 +637,9 @@ router.post(
     if (await protocoloVigenteDe(pool, req.usuario.id)) {
       return rechazar(409, "Ya tienes un protocolo registrado o formas parte de uno; no puedes registrar otro");
     }
+    if (await protocoloPorCorregirDe(pool, req.usuario.id)) {
+      return rechazar(409, MSG_POR_CORREGIR);
+    }
 
     const { rows: docentes } = await pool.query(
       `SELECT u.id FROM docentes d JOIN usuarios u ON u.id = d.usuario_id
@@ -558,6 +675,7 @@ router.post(
         if (await protocoloVigenteDe(client, req.usuario.id)) {
           return { status: 409, error: "Ya tienes un protocolo registrado o formas parte de uno; no puedes registrar otro" };
         }
+        if (await protocoloPorCorregirDe(client, req.usuario.id)) return { status: 409, error: MSG_POR_CORREGIR };
         const v = await validarEquipo(client, correos, { periodo, bloquear: true });
         if (v.error) return v;
         const { companeros } = v;
@@ -599,7 +717,7 @@ router.post(
       throw err;
     }
 
-    res.status(201).json(serializarFicha(await obtenerFila(id)));
+    res.status(201).json(await fichaCompleta(id));
   }),
 );
 
@@ -644,6 +762,117 @@ router.delete(
 );
 
 // ---------------------------------------------------------------------------
+// HU-23: corregir y reenviar un protocolo no aprobado
+// ---------------------------------------------------------------------------
+
+// POST /api/protocolos/:id/reenvio (multipart: resumen?, archivo?) -> el
+// responsable reenvía su protocolo no aprobado con el resumen corregido y/o
+// el documento corregido (mismo formato y tamaño que el visto bueno). Al
+// menos uno de los dos. El título no se cambia aquí: va por la solicitud de
+// cambio de título (formato firmado y aprobación de la CATT).
+//
+// Solo una vez (ronda 1 -> 2). Vuelve a "en_evaluacion" con los mismos
+// sinodales: se archivan y reinician solo las evaluaciones "no_aprobado"; quien
+// aprobó conserva su aprobación y quien no había evaluado sigue pendiente.
+//
+// Pendiente (HU-27): el plazo para reenviar sale del Calendario de
+// Actividades de la CATT, que todavía no existe. Cuando exista, se valida aquí.
+router.post(
+  "/:id/reenvio",
+  requiereRol("alumno"),
+  upload.single("archivo"),
+  ruta(async (req, res) => {
+    const rechazar = (status, error) => {
+      if (req.file) borrarArchivo(req.file.filename);
+      return res.status(status).json({ error });
+    };
+
+    const id = idDeParams(req);
+    if (!id) return rechazar(400, "El id debe ser un número entero positivo");
+    if (req.body?.titulo !== undefined) {
+      return rechazar(
+        400,
+        "El título no se cambia al reenviar: para cambiarlo haz una solicitud de cambio de título",
+      );
+    }
+    const resumen = texto(req.body?.resumen);
+    if (resumen.length > MAX_RESUMEN) {
+      return rechazar(400, `El resumen/objetivo no puede pasar de ${MAX_RESUMEN} caracteres`);
+    }
+    if (!resumen && !req.file) {
+      return rechazar(400, "Corrige el resumen o adjunta el protocolo corregido para reenviarlo");
+    }
+
+    let resultado;
+    try {
+      resultado = await enTransaccion(async (client) => {
+        const { rows: prot } = await client.query(
+          "SELECT alumno_id, titulo, resumen, estado, ronda FROM protocolos WHERE id = $1 FOR UPDATE",
+          [id],
+        );
+        const p = prot[0];
+        if (!p) return { status: 404, error: "No existe ese protocolo" };
+        if (p.alumno_id !== req.usuario.id) {
+          return { status: 403, error: "Solo el responsable del equipo puede corregir y reenviar el protocolo" };
+        }
+        if (p.estado !== "no_aprobado") {
+          return { status: 409, error: "Solo se puede reenviar un protocolo con dictamen no aprobado" };
+        }
+        if (p.ronda !== 1) {
+          return { status: 409, error: "Este protocolo ya se corrigió y reenvió una vez; no se puede reenviar otra vez" };
+        }
+        if (!req.file && resumen === p.resumen) {
+          return { status: 400, error: "El resumen es igual al actual; corrígelo o adjunta el protocolo corregido" };
+        }
+        // Una solicitud de cambio de título pendiente, al aprobarse, reiniciaría
+        // todas las evaluaciones (también las que el reenvío conserva).
+        const { rows: pendiente } = await client.query(
+          "SELECT 1 FROM solicitudes_cambio_titulo WHERE protocolo_id = $1 AND estado = 'pendiente'",
+          [id],
+        );
+        if (pendiente[0]) {
+          return {
+            status: 409,
+            error: "Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar",
+          };
+        }
+        // Vuelve a evaluación: el equipo debe cumplir lo mismo que al
+        // registrarse (mismo criterio y mensaje que el cambio de título).
+        if (await validarReingreso(client, id, { bloquear: true })) {
+          return {
+            status: 409,
+            error:
+              "Tu protocolo no puede volver a evaluación: todo el equipo debe tener la cuenta activa, la elegibilidad del periodo y ningún otro protocolo vigente",
+          };
+        }
+
+        await guardarVersionInicial(client, id);
+        const resumenNuevo = resumen || p.resumen;
+        await client.query("UPDATE protocolos SET resumen = $1 WHERE id = $2", [resumenNuevo, id]);
+        const reiniciados = await archivarEvaluaciones(client, id, { modo: "no_aprobado", titulo: p.titulo });
+        await client.query(
+          `INSERT INTO protocolo_versiones (protocolo_id, ronda, titulo, resumen, archivo, enviado_por)
+           VALUES ($1, 2, $2, $3, $4, $5)`,
+          [id, p.titulo, resumenNuevo, req.file?.filename ?? null, req.usuario.id],
+        );
+        await client.query("UPDATE protocolos SET ronda = 2, estado = 'en_evaluacion' WHERE id = $1", [id]);
+        await registrarBitacora(client, req.usuario.id, "reenviar_protocolo", "protocolos", id, {
+          ronda: 2,
+          sinodales_reiniciados: reiniciados,
+        });
+        return null;
+      });
+    } catch (err) {
+      if (req.file) borrarArchivo(req.file.filename);
+      throw err;
+    }
+    if (resultado) return rechazar(resultado.status, resultado.error);
+
+    res.json(await fichaCompleta(id));
+  }),
+);
+
+// ---------------------------------------------------------------------------
 // Consulta (HU-19 lista para turnar, HU-20 lista del Presidente)
 // ---------------------------------------------------------------------------
 
@@ -684,7 +913,7 @@ router.get(
 
     const estado = texto(req.query.estado);
     if (estado) {
-      const validos = ["registrado", "en_evaluacion", "aprobado", "no_aprobado"];
+      const validos = ["registrado", "en_evaluacion", "aprobado", "no_aprobado", "baja"];
       if (!validos.includes(estado)) {
         return res.status(400).json({ error: `estado inválido: usa ${validos.join(", ")}` });
       }
@@ -694,7 +923,7 @@ router.get(
 
     const where = condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "";
     const { rows } = await pool.query(`${SELECT_FICHA} ${where} ORDER BY p.creado_en ASC, p.id ASC`, valores);
-    res.json(rows.map(serializarFicha));
+    res.json(await conHistorial(rows.map(serializarFicha)));
   }),
 );
 
@@ -709,7 +938,7 @@ router.get(
     if (!puedeVerProtocolo(req.usuario, fila)) {
       return res.status(403).json({ error: "No tienes permiso para ver este protocolo" });
     }
-    res.json(serializarFicha(fila));
+    res.json((await conHistorial([serializarFicha(fila)]))[0]);
   }),
 );
 
@@ -728,6 +957,32 @@ router.get(
     const archivo = rows[0]?.visto_bueno_archivo;
     if (!archivo) return res.status(404).json({ error: "Este protocolo no tiene constancia de visto bueno" });
     res.download(path.join(DIR_VISTOS_BUENOS, archivo), `visto-bueno-protocolo-${id}${path.extname(archivo)}`);
+  }),
+);
+
+// GET /api/protocolos/:id/versiones/:ronda/archivo -> descarga protegida del
+// protocolo corregido que se envió en esa ronda (HU-23). Mismos permisos que
+// ver el protocolo; 404 si esa versión no existe o no trae archivo.
+router.get(
+  "/:id/versiones/:ronda/archivo",
+  ruta(async (req, res) => {
+    const id = idDeParams(req);
+    const ronda = Number(req.params.ronda);
+    if (!id || !Number.isInteger(ronda) || ronda < 1) {
+      return res.status(400).json({ error: "El id y la ronda deben ser números enteros positivos" });
+    }
+    const fila = await obtenerFila(id);
+    if (!fila) return res.status(404).json({ error: "No existe ese protocolo" });
+    if (!puedeVerProtocolo(req.usuario, fila)) {
+      return res.status(403).json({ error: "No tienes permiso para ver este protocolo" });
+    }
+    const { rows } = await pool.query(
+      "SELECT archivo FROM protocolo_versiones WHERE protocolo_id = $1 AND ronda = $2",
+      [id, ronda],
+    );
+    const archivo = rows[0]?.archivo;
+    if (!archivo) return res.status(404).json({ error: "Esa versión del protocolo no tiene documento" });
+    res.download(path.join(DIR_VISTOS_BUENOS, archivo), `protocolo-${id}-ronda-${ronda}${path.extname(archivo)}`);
   }),
 );
 
@@ -779,7 +1034,7 @@ router.patch(
     });
     if (resultado) return res.status(resultado.status).json({ error: resultado.error });
 
-    res.json(serializarFicha(await obtenerFila(id)));
+    res.json(await fichaCompleta(id));
   }),
 );
 
@@ -852,15 +1107,13 @@ router.put(
         return { status: 400, error: "Un director del protocolo no puede ser su sinodal" };
       }
 
-      for (const saliente of salen) {
-        if (saliente.dictamen !== null) {
-          await client.query(
-            `INSERT INTO protocolo_evaluaciones_historial
-               (protocolo_id, docente_id, dictamen, observaciones, evaluado_en, titulo)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [id, saliente.docente_id, saliente.dictamen, saliente.observaciones, saliente.evaluado_en, p.titulo],
-          );
-        }
+      // Se archiva la evaluación de quien sale (si la entregó), con la ronda vigente.
+      if (salen.length > 0) {
+        await archivarEvaluaciones(client, id, {
+          modo: "todas",
+          titulo: p.titulo,
+          docentes: salen.map((a) => a.docente_id),
+        });
       }
       await client.query("DELETE FROM protocolo_sinodales WHERE protocolo_id = $1 AND docente_id <> ALL($2)", [
         id,
@@ -890,7 +1143,7 @@ router.put(
     });
     if (resultado) return res.status(resultado.status).json({ error: resultado.error });
 
-    res.json(serializarFicha(await obtenerFila(id)));
+    res.json(await fichaCompleta(id));
   }),
 );
 

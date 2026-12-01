@@ -1,7 +1,7 @@
 # API de protocolos (Módulo 2)
 
-Contrato del backend de HU-18, HU-19, HU-20 y HU-21, y el esquema sobre el
-que se construyen HU-22, HU-24 y HU-25. Todo vive en
+Contrato del backend de HU-18, HU-19, HU-20, HU-21 y HU-23 (corregir y
+reenviar), y el esquema sobre el que se construyen HU-22, HU-24 y HU-25. Todo vive en
 `backend/src/routes/protocolos.js` y cuelga de `/api/protocolos`.
 
 Todas las rutas requieren `Authorization: Bearer <token>`. Los errores son
@@ -25,10 +25,18 @@ node scripts/seed-demo-protocolos.js
 | Sinodal con una evaluación pendiente | `gabriela.rincon@ipn.mx` | `DocenteDemo1` | HU-21 (evaluar) |
 | Sinodal que ya evaluó (aprobó uno, rechazó otro) | `hector.zuniga@ipn.mx` | `DocenteDemo1` | HU-21 (consulta) |
 | Director (y Consulta CATT) | `francisco.cabanas@ipn.mx` / `rosamaria.beltran@ipn.mx` | `DocenteDemo1` / `PersonalDemo1` | HU-25 / consulta |
+| Responsable de un protocolo no aprobado | `sebastian.dominguez@alumno.ipn.mx` | `AlumnoDemo1` | HU-23 (corregir y reenviar) |
+| Compañera de ese equipo (solo lectura) | `renata.ochoa@alumno.ipn.mx` | `AlumnoDemo1` | HU-23 |
+| Responsable de un protocolo en 2ª evaluación | `emmanuel.barrera@alumno.ipn.mx` | `AlumnoDemo1` | HU-23 (ronda 2) |
+| Sinodal que vuelve a evaluar en la ronda 2 | `arturo.delgado@ipn.mx` | `DocenteDemo1` | HU-23 |
+| Alumno con un protocolo dado de baja | `andres.villalobos@alumno.ipn.mx` | `AlumnoDemo1` | HU-23 (baja) |
 
 El seed deja un protocolo en cada estado: dos `registrado` sin Academia, uno
 `registrado` turnado a Ing. de Software sin sinodales, uno `en_evaluacion`
-(un sinodal ya evaluó), uno `aprobado` y uno `no_aprobado` con observaciones.
+(un sinodal ya evaluó), uno `aprobado`, uno `no_aprobado` con observaciones
+(equipo de 2), uno `en_evaluacion` en la ronda 2 (con historial de la ronda 1
+y sus dos versiones) y uno en `baja`. Las versiones sembradas no tienen
+documento.
 
 ## Ficha de protocolo
 
@@ -43,6 +51,7 @@ puede reemplazar la fila con la respuesta tal cual.
   "resumen": "Objetivo…",
   "periodo": "2026-2",
   "estado": "registrado",
+  "ronda": 1,
   "creado_en": "2026-10-14T19:54:25.918Z",
   "tiene_visto_bueno": true,
   "alumno": { "id": 12, "nombre": "Jonathan Uriel Salazar Nava", "boleta": "2021630074", "carrera": "ISC" },
@@ -56,11 +65,18 @@ puede reemplazar la fila con la respuesta tal cual.
   ],
   "academia": { "id": 2, "nombre": "Academia de Ingeniería de Software", "color": "…", "icono": "…" },
   "academia_asignada_en": "2026-10-14T19:55:01.000Z",
-  "sinodales": [{ "id": 28, "nombre": "Claudia Berenice Espinoza Tovar", "evaluo": false }]
+  "sinodales": [{ "id": 28, "nombre": "Claudia Berenice Espinoza Tovar", "evaluo": false }],
+  "versiones": [],
+  "observaciones_anteriores": []
 }
 ```
 
-- `estado`: `registrado` → `en_evaluacion` → `aprobado` | `no_aprobado`.
+- `estado`: `registrado` → `en_evaluacion` → `aprobado` | `no_aprobado`; uno
+  `no_aprobado` puede volver a `en_evaluacion` una vez (HU-23) y, si vuelve a
+  salir no aprobado, pasa a `baja` (terminal).
+- `ronda`: `1` al registrarse; `2` tras corregir y reenviar (HU-23).
+- `versiones` y `observaciones_anteriores`: ver HU-23. La respuesta de
+  `/por-evaluar` (sinodal) no trae `observaciones_anteriores`.
 - **Equipo:** el TT lo desarrolla uno o más alumnos (Art. 4: "preferentemente en
   equipo"). `integrantes` los lista a todos, con el **responsable primero**; las
   pantallas deben mostrar a todos, no solo a `alumno`. `alumno` es el
@@ -105,8 +121,12 @@ se elige uno ya registrado.
 `201` con la ficha. Errores:
 - `409` si la elegibilidad del periodo más reciente del alumno no es `elegible`.
 - `409` si ya tiene (o forma parte de) un protocolo `registrado`, `en_evaluacion` o `aprobado`.
+- `409` si tiene (o forma parte de) un protocolo `no_aprobado` en la ronda 1, que
+  todavía se puede corregir y reenviar (HU-23): «Tu protocolo no aprobado todavía
+  se puede corregir y reenviar; no puedes registrar otro mientras tanto». Uno en
+  `baja` no lo impide.
 - `400` si faltan campos, el total entre `directores` y `directores_externos` no es 1 o 2, no hay ningún docente, hay más de un externo, algún docente no está activo o el externo no existe.
-- Compañeros: `400` si un correo es inválido o es el propio, o si hay más de `MAX_INTEGRANTES` alumnos contando al responsable (hoy 4, constante en `lib/equipo.js`; el cliente aún no confirma el máximo). `409` si algún compañero no tiene cuenta de alumno activa, no es `elegible` en el **periodo del protocolo** (el de la elegibilidad del responsable) o ya está en un protocolo vigente. El mensaje es el mismo para los tres motivos, para no revelar la elegibilidad ni los protocolos de otro alumno. Se valida dentro de la transacción con las filas del equipo bloqueadas.
+- Compañeros: `400` si un correo es inválido o es el propio, o si hay más de `MAX_INTEGRANTES` alumnos contando al responsable (hoy 4, constante en `lib/equipo.js`; el cliente aún no confirma el máximo). `409` si algún compañero no tiene cuenta de alumno activa, no es `elegible` en el **periodo del protocolo** (el de la elegibilidad del responsable) o ya está en un protocolo vigente o en uno `no_aprobado` de la ronda 1. El mensaje es el mismo para todos los motivos, para no revelar la elegibilidad ni los protocolos de otro alumno. Se valida dentro de la transacción con las filas del equipo bloqueadas.
 - Los compañeros quedan en el equipo sin confirmar; pueden salirse con `DELETE /api/protocolos/:id/integrantes/yo` mientras el protocolo siga `registrado`.
 
 > Pendiente (HU-27): validar la ventana de registro con el Calendario de la CATT.
@@ -134,7 +154,7 @@ compañero), el más reciente primero (para ver el estado).
 ### `GET /api/protocolos?academia=sin_asignar`
 Lista para la pantalla de HU-19. Filtros (combinables):
 - `academia`: `sin_asignar` o un id de academia.
-- `estado`: `registrado`, `en_evaluacion`, `aprobado`, `no_aprobado`.
+- `estado`: `registrado`, `en_evaluacion`, `aprobado`, `no_aprobado`, `baja`.
 
 Quién puede: personal CATT y admin (todos los protocolos). Un Presidente de
 Academia solo recibe los de **su** academia (ignora `academia`). Cualquier
@@ -209,12 +229,90 @@ alumno y los directores las ven con el dictamen final (ver HU-22).
 Sin ruta propia: se calcula al guardar cada evaluación (HU-21).
 
 - `no_aprobado` en cuanto un sinodal evalúa `no_aprobado`, sin esperar a los otros dos.
+  En la ronda 2 (HU-23) ese resultado deja el protocolo en `baja`.
 - `aprobado` solo cuando los 3 sinodales evaluaron `aprobado`.
-- Registra `dictamen_protocolo` en la bitácora (sin usuario: lo calcula el sistema).
+- Registra `dictamen_protocolo` en la bitácora (sin usuario: lo calcula el
+  sistema) con `{ dictamen, ronda, estado, sinodales }`.
+- Al aprobarse, una solicitud de cambio de título pendiente se cierra como
+  rechazada. Al causar baja se cierran igual las pendientes de cambio de título
+  y de cambio de director (motivo: el protocolo causó baja).
 - `GET /api/protocolos/mio` (alumno) y `GET /api/protocolos/dirigidos` (director)
   traen `observaciones`: `[{ sinodal, dictamen, observaciones, evaluado_en }]`,
   una por sinodal que dejó texto. Es `[]` mientras el protocolo siga
-  `en_evaluacion`, para no exponer evaluaciones parciales.
+  `en_evaluacion`, para no exponer evaluaciones parciales; también se muestran
+  en `baja`.
+
+## HU-23 — Corregir y reenviar un protocolo no aprobado
+
+El responsable del equipo (`protocolos.alumno_id`) puede corregir y reenviar
+**una sola vez** un protocolo `no_aprobado`. Vuelve a `en_evaluacion` en la
+ronda 2 con los mismos sinodales:
+
+- solo reevalúan quienes dieron `no_aprobado` (su evaluación se archiva en el
+  historial con `ronda: 1` y queda sin dictamen) y quienes aún no evaluaban;
+- quienes aprobaron conservan su aprobación;
+- mientras esté `no_aprobado` en la ronda 1, nadie del equipo puede registrar
+  otro protocolo ni sumarse a otro equipo (`409` en `POST /api/protocolos` y en
+  `/companeros/validar`);
+- si en la ronda 2 el dictamen final es `no_aprobado`, el protocolo pasa a
+  `baja`: no hay otra oportunidad. `baja` no es vigente, así que el equipo
+  puede registrar otro protocolo; tampoco admite cambio de título ni de
+  director.
+
+> Pendiente (HU-27): el plazo para reenviar y la fecha en que se puede
+> registrar un protocolo nuevo dependen del Calendario de Actividades de la
+> CATT. No se valida ninguna fecha todavía.
+
+### `POST /api/protocolos/:id/reenvio`
+`multipart/form-data` con `resumen` (texto, máx. 5000) y/o `archivo` (el
+protocolo corregido; PDF, JPG o PNG, máx. 10 MB, mismo mecanismo y carpeta que
+el visto bueno). Al menos uno de los dos. Responde la ficha (`200`) con
+`estado: "en_evaluacion"`, `ronda: 2` y sus `versiones`.
+
+En una transacción, con el protocolo bloqueado: guarda la versión de la ronda 1
+si no existe, actualiza el resumen, archiva y reinicia las evaluaciones
+`no_aprobado`, guarda la versión de la ronda 2 (con el archivo, si lo hay) y
+deja `ronda = 2`, `estado = 'en_evaluacion'`. Bitácora `reenviar_protocolo`
+con `{ ronda, sinodales_reiniciados }`. Si algo falla no se guarda nada y se
+borra el archivo subido.
+
+| Código | Cuándo |
+|---|---|
+| `400` | Trae `titulo` (el título se cambia con la solicitud de cambio de título); no trae ni `resumen` ni `archivo`; el resumen es igual al actual y no hay archivo; el resumen pasa de 5000; formato o tamaño de archivo inválido. |
+| `403` | No es el responsable (un compañero del equipo u otro alumno). |
+| `404` | No existe el protocolo. |
+| `409` | El estado no es `no_aprobado`; ya está en la ronda 2; hay una solicitud de cambio de título pendiente («Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar»: al aprobarse reiniciaría todas las evaluaciones, también las que el reenvío conserva; la pantalla lo muestra en lugar del formulario); o algún integrante tiene la cuenta revocada, perdió la elegibilidad del periodo o tiene otro protocolo vigente (mismo criterio y mensaje que el cambio de título). |
+
+### Versiones y observaciones anteriores
+Las fichas de `/mio`, `/dirigidos`, `GET /api/protocolos`, `GET /api/protocolos/:id`
+y las respuestas de las escrituras traen:
+
+- `versiones`: `[{ ronda, titulo, resumen, tiene_archivo, enviado_en }]`, una por
+  ronda. La de la ronda 1 se guarda al pasar a la ronda 2 y no tiene documento
+  (el registro solo pide el visto bueno); la interfaz la muestra como
+  "Documento de la ronda 1: no almacenado".
+- `observaciones_anteriores`: `[{ sinodal, dictamen, observaciones, evaluado_en, ronda }]`,
+  del historial de evaluaciones. Las archivadas de la ronda en curso (p. ej. de
+  un sinodal sustituido en la ronda 2) se ocultan mientras el protocolo esté
+  `registrado` o `en_evaluacion`.
+
+`GET /api/protocolos/por-evaluar` (sinodal) y la respuesta de
+`POST /:id/evaluacion` traen `versiones` y `mi_evaluacion_anterior`
+(`{ dictamen, observaciones, evaluado_en, ronda }` o `null`): la evaluación del
+propio sinodal que se archivó al reenviar. No incluyen las de los otros sinodales.
+
+### `GET /api/protocolos/:id/versiones/:ronda/archivo`
+Descarga el documento de esa versión, con los mismos permisos que ver el
+protocolo. `404` si la versión no existe o no tiene documento.
+
+### Interacción con el cambio de título
+Aprobar un cambio de título sobre un protocolo `no_aprobado` **cuenta como el
+reenvío**: pasa a la ronda 2 y a `en_evaluacion`, y archiva y reinicia todas
+las evaluaciones (cambió el título). Guarda la versión de la ronda 1 si falta y
+una de la ronda 2 con el título nuevo y sin documento: el protocolo corregido se
+consulta desde la solicitud (`GET /api/cambios-titulo/:id/protocolo`). En
+`registrado` y `en_evaluacion` el cambio de título no cambia la ronda. Como en
+la ronda 2 un "no aprobado" es `baja`, el ciclo no puede repetirse.
 
 ## Directores externos
 
@@ -276,16 +374,21 @@ sus sinodales y el Presidente de la academia a la que se turnó. Otros, `403`.
 ### `GET /api/protocolos/:id/visto-bueno`
 Descarga la constancia (mismos permisos). Usa `descargarArchivo()` de `lib/api.js`.
 
+### `GET /api/protocolos/:id/versiones/:ronda/archivo`
+Documento de una versión (HU-23), mismos permisos.
+
 ### `GET /api/protocolos/dirigidos` (HU-25)
 Protocolos donde la persona es director. Cada uno trae `alumno` (el
-responsable) e `integrantes` (todo el equipo).
+responsable), `integrantes` (todo el equipo), `ronda`, `versiones` y
+`observaciones_anteriores`.
 
 ## Esquema (para HU-21, HU-22, HU-24)
 
 ```
 protocolos            id, alumno_id, titulo, resumen, periodo, visto_bueno_archivo,
                       academia_id, academia_asignada_por, academia_asignada_en,
-                      estado, creado_en
+                      estado ('registrado'|'en_evaluacion'|'aprobado'|'no_aprobado'|'baja'),
+                      ronda (1|2), creado_en
 protocolo_directores  id, protocolo_id, docente_id (NULL), externo_id (NULL)
                       -- 1 o 2 por protocolo; exactamente uno de docente_id / externo_id
                       -- únicos (protocolo_id, docente_id) y (protocolo_id, externo_id)
@@ -299,7 +402,18 @@ protocolo_integrantes (protocolo_id, alumno_id), agregado_en
                       -- FK diferida protocolos (id, alumno_id) -> protocolo_integrantes
 protocolo_sinodales   (protocolo_id, docente_id), asignado_por, asignado_en,
                       dictamen ('aprobado'|'no_aprobado'|NULL), observaciones, evaluado_en
+protocolo_evaluaciones_historial
+                      id, protocolo_id, docente_id, dictamen, observaciones, evaluado_en,
+                      titulo, solicitud_id, ronda, archivada_en
+                      -- evaluaciones archivadas al reiniciar (cambio de título, sustitución
+                      -- de sinodal o reenvío); ronda = la ronda en que se entregaron
+protocolo_versiones   id, protocolo_id, ronda, titulo, resumen, archivo (NULL),
+                      enviado_por, enviado_en      -- único (protocolo_id, ronda)
 ```
+
+Las evaluaciones se archivan siempre con `archivarEvaluaciones()`
+(`lib/dictamen.js`): modo `"todas"` o `"no_aprobado"`, con filtro opcional por
+docentes, y guarda la ronda vigente.
 
 Usa estas tablas y nombres tal cual; no crees tablas paralelas de protocolos,
 directores o sinodales.
@@ -317,5 +431,6 @@ directores o sinodales.
   Registra cada acción en la bitácora con `registrarBitacora()`.
 
 Acciones de bitácora que ya existen: `registrar_protocolo`,
-`turnar_protocolo_academia`, `asignar_sinodales`, `evaluar_protocolo`,
-`dictamen_protocolo` (entidad `protocolos`).
+`turnar_protocolo_academia`, `asignar_sinodales`, `reemplazar_sinodales`,
+`evaluar_protocolo`, `dictamen_protocolo` y `reenviar_protocolo`
+(entidad `protocolos`).

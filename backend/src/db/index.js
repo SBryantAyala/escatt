@@ -64,6 +64,7 @@ export async function enTransaccion(fn) {
 //   protocolo_sinodales   3 sinodales por protocolo + su evaluación
 //   solicitudes_cambio_titulo     el alumno pide cambiar el título de su protocolo
 //   protocolo_evaluaciones_historial  evaluaciones archivadas al reiniciar la evaluación
+//   protocolo_versiones   título/resumen/archivo de cada ronda de evaluación (HU-23)
 //   sesiones_catt         sesiones de la CATT; sesion_asistentes y acuerdos_catt cuelgan de ella
 //   bitacora       historial de acciones sensibles
 //   credenciales   contraseña (scrypt) de cada usuario
@@ -164,6 +165,9 @@ const SQL_RESTO = `
   --   registrado    -> lo registró el alumno (HU-18); falta Academia/sinodales
   --   en_evaluacion -> ya tiene Academia (HU-19) y sus 3 sinodales (HU-20)
   --   aprobado / no_aprobado -> dictamen (HU-22)
+  --   baja          -> segundo "no aprobado" tras corregir y reenviar (HU-23); terminal
+  -- ronda: 1 al registrarse, 2 tras el reenvío (HU-23) o un cambio de título
+  -- aprobado sobre uno no aprobado. Solo hay una segunda oportunidad.
   -- Las columnas que no están en el CREATE original (resumen, periodo,
   -- academia…) también se agregan con ALTER en migrarProtocolos(), para las
   -- bases que ya tenían la tabla provisional de HU-25.
@@ -178,7 +182,7 @@ const SQL_RESTO = `
     academia_asignada_por INTEGER    REFERENCES usuarios(id) ON DELETE SET NULL,
     academia_asignada_en TIMESTAMPTZ,
     estado               TEXT        NOT NULL DEFAULT 'registrado'
-                         CHECK (estado IN ('registrado', 'en_evaluacion', 'aprobado', 'no_aprobado')),
+                         CHECK (estado IN ('registrado', 'en_evaluacion', 'aprobado', 'no_aprobado', 'baja')),
     creado_en            TIMESTAMPTZ NOT NULL DEFAULT now()
   );
 
@@ -773,6 +777,56 @@ async function migrarAlumnosExternos(client) {
   );
 }
 
+// HU-23: corregir y reenviar un protocolo no aprobado. Agrega la ronda de
+// evaluación, el estado terminal "baja" y las versiones que el alumno envió
+// en cada ronda. Idempotente y apta para bases con datos: los protocolos y
+// evaluaciones archivadas que ya existían quedan en la ronda 1.
+async function migrarReenvioProtocolo(client) {
+  await client.query("ALTER TABLE protocolos ADD COLUMN IF NOT EXISTS ronda INTEGER NOT NULL DEFAULT 1");
+  await agregarCheck(client, "protocolos", "protocolos_ronda_check", "ronda IN (1, 2)");
+
+  // El CHECK de estado se creó sin nombre propio en el CREATE TABLE; se busca
+  // por su definición (la que aún no admite 'baja') y se recrea con nombre.
+  const { rows: viejos } = await client.query(`
+    SELECT conname FROM pg_constraint
+     WHERE conrelid = 'protocolos'::regclass AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%no_aprobado%'
+       AND pg_get_constraintdef(oid) NOT LIKE '%baja%'
+  `);
+  for (const { conname } of viejos) {
+    await client.query(`ALTER TABLE protocolos DROP CONSTRAINT "${conname}"`);
+  }
+  await agregarCheck(
+    client,
+    "protocolos",
+    "protocolos_estado_check",
+    "estado IN ('registrado', 'en_evaluacion', 'aprobado', 'no_aprobado', 'baja')",
+  );
+
+  await client.query(`
+    ALTER TABLE protocolo_evaluaciones_historial
+      ADD COLUMN IF NOT EXISTS ronda INTEGER NOT NULL DEFAULT 1;
+
+    -- Lo que el alumno entregó en cada ronda. La de la ronda 1 se guarda al
+    -- reenviar (instantánea de lo que se evaluó); archivo NULL si en esa
+    -- ronda no se subió documento (el registro solo pide el visto bueno).
+    CREATE TABLE IF NOT EXISTS protocolo_versiones (
+      id           SERIAL      PRIMARY KEY,
+      protocolo_id INTEGER     NOT NULL REFERENCES protocolos(id) ON DELETE CASCADE,
+      ronda        INTEGER     NOT NULL,
+      titulo       TEXT        NOT NULL,
+      resumen      TEXT        NOT NULL DEFAULT '',
+      archivo      TEXT,
+      enviado_por  INTEGER     REFERENCES usuarios(id) ON DELETE SET NULL,
+      enviado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+
+    -- Una versión por ronda; también sirve de índice por protocolo_id.
+    CREATE UNIQUE INDEX IF NOT EXISTS protocolo_versiones_ronda_uq
+      ON protocolo_versiones (protocolo_id, ronda);
+  `);
+}
+
 async function migrarPadronBoletas(client) {
   await client.query(`
     CREATE TABLE IF NOT EXISTS padron_boletas (
@@ -808,6 +862,7 @@ async function initDb() {
     await migrarSesionesCatt(client);
     await migrarAlumnosExternos(client);
     await migrarPadronBoletas(client);
+    await migrarReenvioProtocolo(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",

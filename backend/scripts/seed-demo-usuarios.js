@@ -48,6 +48,14 @@ const ALUMNOS = [
   { nombre: "Emmanuel Rodrigo", apellido_paterno: "Barrera", apellido_materno: "Solís", correo: "emmanuel.barrera@alumno.ipn.mx", telefono: "5501234598", boleta: "2020630156", carrera: "IIA", plan_estudios: "2020" },
 ];
 
+// Alumnos agregados para HU-23 (corregir y reenviar). Se siembran al final,
+// después de todos los demás usuarios, para no mover los ids que ya tenían
+// los usuarios demo (las pruebas de ajustes usan algunos ids fijos).
+const ALUMNOS_HU23 = [
+  { nombre: "Renata", apellido_paterno: "Ochoa", apellido_materno: "Lima", correo: "renata.ochoa@alumno.ipn.mx", telefono: "5512340987", boleta: "2020630201", carrera: "ISC", plan_estudios: "2020" },
+  { nombre: "Andrés", apellido_paterno: "Villalobos", apellido_materno: "Ríos", correo: "andres.villalobos@alumno.ipn.mx", telefono: "5523450198", boleta: "2020630214", carrera: "IIA", plan_estudios: "2020" },
+];
+
 const DOCENTES = [
   { nombre: "Roberto Carlos", apellido_paterno: "Mendoza", apellido_materno: "Villagómez", correo: "roberto.mendoza@ipn.mx", telefono: "5511223344", numero_empleado: "481027", academia: "Academia de Ingeniería de Software" },
   { nombre: "Patricia Elena", apellido_paterno: "Guzmán", apellido_materno: "Rentería", correo: "patricia.guzman@ipn.mx", telefono: "5522334455", numero_empleado: "452198", academia: "Academia de Ciencias de la Computación" },
@@ -178,6 +186,19 @@ async function personalCatt(client, id, cargo) {
   );
 }
 
+async function sembrarAlumno(client, a) {
+  const id = await upsertUsuario(client, a);
+  await client.query(
+    `INSERT INTO alumnos (usuario_id, boleta, carrera, plan_estudios) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (usuario_id) DO UPDATE SET
+       boleta = EXCLUDED.boleta, carrera = EXCLUDED.carrera, plan_estudios = EXCLUDED.plan_estudios`,
+    [id, a.boleta, a.carrera, a.plan_estudios],
+  );
+  await dejarRoles(client, id, ["alumno"]);
+  await guardarPassword(client, id, PASSWORDS.alumno);
+  anotar("alumno", a, ["alumno"], `Boleta: ${a.boleta}`);
+}
+
 const filas = [];
 const anotar = (grupo, p, roles, identificador) =>
   filas.push({
@@ -198,18 +219,7 @@ await enTransaccion(async (client) => {
   await guardarPassword(client, idAdmin, PASSWORDS.admin);
   anotar("admin", ADMIN, ["admin_sistema"], "-");
 
-  for (const a of ALUMNOS) {
-    const id = await upsertUsuario(client, a);
-    await client.query(
-      `INSERT INTO alumnos (usuario_id, boleta, carrera, plan_estudios) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (usuario_id) DO UPDATE SET
-         boleta = EXCLUDED.boleta, carrera = EXCLUDED.carrera, plan_estudios = EXCLUDED.plan_estudios`,
-      [id, a.boleta, a.carrera, a.plan_estudios],
-    );
-    await dejarRoles(client, id, ["alumno"]);
-    await guardarPassword(client, id, PASSWORDS.alumno);
-    anotar("alumno", a, ["alumno"], `Boleta: ${a.boleta}`);
-  }
+  for (const a of ALUMNOS) await sembrarAlumno(client, a);
 
   const idDocentePorCorreo = {};
   for (const d of DOCENTES) {
@@ -255,6 +265,9 @@ await enTransaccion(async (client) => {
     await guardarPassword(client, id, PASSWORDS.personal);
     anotar("personal", p, roles, `Núm. empleado: ${p.numero_empleado} · ${p.cargo}`);
   }
+
+  // Al final, para no mover los ids de los usuarios anteriores.
+  for (const a of ALUMNOS_HU23) await sembrarAlumno(client, a);
 });
 
 function tabla(grupo) {

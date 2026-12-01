@@ -217,7 +217,10 @@ function MiAcademia({ usuario, academias, turnados, esPresidente }) {
   const resumenPresidente = [
     { etiqueta: "Esperan sinodales", valor: lista.filter((p) => p.estado === "registrado").length },
     { etiqueta: "En evaluación", valor: lista.filter((p) => p.estado === "en_evaluacion").length },
-    { etiqueta: "Con dictamen", valor: lista.filter((p) => ["aprobado", "no_aprobado"].includes(p.estado)).length },
+    {
+      etiqueta: "Con dictamen",
+      valor: lista.filter((p) => ["aprobado", "no_aprobado", "baja"].includes(p.estado)).length,
+    },
   ];
 
   return (

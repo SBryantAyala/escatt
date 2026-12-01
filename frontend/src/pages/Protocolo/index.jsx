@@ -33,7 +33,12 @@ export default function ProtocoloPage({ actor }) {
   if (tieneRol(actor, "alumno")) {
     return (
       <div className="space-y-10">
-        <MiProtocolo key={`mi-${version}`} actor={actor} onSalir={() => setVersion((v) => v + 1)} />
+        <MiProtocolo
+          key={`mi-${version}`}
+          actor={actor}
+          onSalir={() => setVersion((v) => v + 1)}
+          onReenviado={() => setVersion((v) => v + 1)}
+        />
         <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />
         <RegistroProtocolo key={`registro-${version}`} onRegistrado={() => setVersion((v) => v + 1)} />
         <CambioDirector key={`cambio-${version}`} actor={actor} />

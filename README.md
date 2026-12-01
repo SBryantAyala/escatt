@@ -12,7 +12,7 @@ Este repositorio contiene **únicamente el código** del proyecto ESCATT.
 
 ```
 docs/
-├── api-protocolos.md   # contrato de API del Módulo 2 (HU-18 a HU-21) y esquema de protocolos
+├── api-protocolos.md   # contrato de API del Módulo 2 (HU-18 a HU-23) y esquema de protocolos
 ├── api-revocacion-con-aviso.md  # revocar a un docente con asignaciones vigentes (HU-7)
 ├── api-cambios-titulo.md  # contrato de API del cambio de título del protocolo
 ├── api-padron-y-externos.md  # padrón de boletas y alumnos de otras escuelas
@@ -25,7 +25,7 @@ backend/
 │   └── asignar-credenciales.js  # asigna contraseña a un usuario desde la terminal
 └── src/
     ├── index.js        # arranque, registro de rutas y manejador de errores
-    ├── db/index.js     # conexión, esquema (12 tablas) y migración del esquema anterior
+    ├── db/index.js     # conexión, esquema y migraciones idempotentes (incluida la del esquema anterior)
     ├── lib/            # roles y permisos, sesiones, acceso a usuarios
     └── routes/         # auth, usuarios, academias, health
 frontend/src/
