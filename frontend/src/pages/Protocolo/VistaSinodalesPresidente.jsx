@@ -6,7 +6,7 @@ import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
-import { claseBotonPrimario, claseBotonSecundario, claseInput } from "./estilos";
+import { claseBotonDeshabilitado, claseBotonPrimario, claseBotonSecundario, claseFoco, claseInput } from "./estilos";
 import { estadoDe } from "./estados";
 import Integrantes from "./Integrantes";
 import { MarcaRonda, Versiones } from "./Rondas";
@@ -84,6 +84,8 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
     miembros.find((m) => String(m.id) === id)?.nombre_completo ??
     actuales.find((s) => String(s.id) === id)?.nombre ??
     "";
+  const resumen = protocolo.resumen || protocolo.versiones?.at(-1)?.resumen || null;
+  const sinCambios = reemplazo && !hayCambio;
 
   return (
     <li className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -92,7 +94,7 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
           <p className="font-semibold text-slate-800">{protocolo.titulo}</p>
           <Integrantes protocolo={protocolo} className="mt-1" />
           {protocolo.directores.length > 0 && (
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               {etiquetaDirectores(protocolo.directores)} {protocolo.directores.map(nombreDirector).join(" · ")}
             </p>
           )}
@@ -102,14 +104,32 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
           <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
         </div>
       </div>
+
+      {resumen && (
+        <details className="group/resumen mt-3 text-sm text-slate-700">
+          <summary
+            className={`inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 font-semibold text-[#1878B6] [&::-webkit-details-marker]:hidden ${claseFoco}`}
+          >
+            <span>Ver resumen</span>
+            <span aria-hidden="true" className="text-slate-600 transition group-open/resumen:rotate-180">
+              ▾
+            </span>
+          </summary>
+          <p className="mt-1 whitespace-pre-line">{resumen}</p>
+        </details>
+      )}
+
       {protocolo.ronda === 2 && <Versiones protocolo={protocolo} />}
 
       {!editable && actuales.length > 0 && (
-        <ul className="mt-3 space-y-1 text-sm text-slate-600">
-          {actuales.map((s) => (
-            <li key={s.id}>{s.nombre}</li>
-          ))}
-        </ul>
+        <div className="mt-3 rounded-xl bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Sinodales asignados</p>
+          <ul className="mt-1.5 space-y-1 text-sm text-slate-700">
+            {actuales.map((s) => (
+              <li key={s.id}>{s.nombre}</li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {editable && (
@@ -122,6 +142,7 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
               const actual = actuales.find((s) => String(s.id) === valor);
               const fijo = actual && bloqueados.has(actual.id);
               const propio = fueraDeLista[i];
+              const elegidosEnOtros = new Set(elegidos.filter((v, j) => j !== i && v));
               return (
                 <div key={i} className="min-w-0">
                   <label htmlFor={`${idBase}-${i}`} className="mb-1.5 block text-xs font-semibold text-slate-600">
@@ -140,11 +161,16 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
                         {propio.activo ? propio.nombre : `${propio.nombre} (cuenta revocada)`}
                       </option>
                     )}
-                    {miembros.map((m) => (
-                      <option key={m.id} value={m.id} disabled={directoresIds.has(String(m.id))}>
-                        {m.nombre_completo}
-                      </option>
-                    ))}
+                    {miembros.map((m) => {
+                      const idStr = String(m.id);
+                      const esDirector = directoresIds.has(idStr);
+                      const yaElegido = elegidosEnOtros.has(idStr);
+                      return (
+                        <option key={m.id} value={m.id} disabled={esDirector || yaElegido}>
+                          {esDirector ? `${m.nombre_completo} (director del protocolo)` : m.nombre_completo}
+                        </option>
+                      );
+                    })}
                   </select>
                   {actual && (
                     <p className="mt-1.5">
@@ -168,8 +194,8 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
           )}
           <button
             type="submit"
-            disabled={enviando || (reemplazo && !hayCambio)}
-            className={`mt-4 ${claseBotonPrimario}`}
+            disabled={enviando || sinCambios}
+            className={`mt-4 ${sinCambios ? claseBotonDeshabilitado : claseBotonPrimario}`}
           >
             {reemplazo ? "Guardar cambios" : "Asignar sinodales"}
           </button>
@@ -197,6 +223,7 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
   const [protocolos, setProtocolos] = useState(null);
   const [miembros, setMiembros] = useState([]);
   const [errorCarga, setErrorCarga] = useState(null);
+  const [dictamenAbierto, setDictamenAbierto] = useState(null);
   const academiaId = actor?.academia_id;
 
   const cargar = useCallback(() => {
@@ -223,8 +250,10 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
     if (protocolos) onCargado?.(protocolos);
   }, [protocolos, onCargado]);
 
-  const porAsignar = protocolos?.filter((p) => p.estado === "registrado" || p.estado === "en_evaluacion") ?? [];
+  const sinSinodales = protocolos?.filter((p) => p.estado === "registrado") ?? [];
+  const enEvaluacion = protocolos?.filter((p) => p.estado === "en_evaluacion") ?? [];
   const cerrados = protocolos?.filter((p) => ["aprobado", "no_aprobado", "baja"].includes(p.estado)) ?? [];
+  const mostrarCerrados = dictamenAbierto ?? cerrados.length <= 3;
 
   return (
     <div className="min-w-0">
@@ -235,7 +264,7 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
           </span>
           <div>
             <h2 className="text-2xl font-bold text-slate-900">Sinodales de mi Academia</h2>
-            <p className="mt-1 text-sm text-slate-500">Asigna tres sinodales a cada protocolo turnado o sustituye a uno</p>
+            <p className="mt-1 text-sm text-slate-600">Asigna tres sinodales a cada protocolo turnado o sustituye a uno</p>
           </div>
         </div>
       )}
@@ -257,29 +286,78 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
         </div>
       )}
 
-      {protocolos && porAsignar.length === 0 && (
-        <p className="mt-6 text-sm text-slate-500">
-          No hay protocolos turnados a tu Academia que esperen sinodales. Cuando la CATT turne uno, aparecerá aquí.
+      {protocolos && protocolos.length === 0 && (
+        <p className="mt-6 text-sm text-slate-600">
+          No hay protocolos turnados a tu Academia todavía. Cuando la CATT turne uno, aparecerá aquí.
         </p>
       )}
 
-      {porAsignar.length > 0 && (
-        <ul className="mt-6 space-y-3">
-          {porAsignar.map((p) => (
-            <TarjetaProtocolo key={`${p.id}-${p.sinodales.map((s) => s.id).join("-")}`} protocolo={p} miembros={miembros} onGuardado={cargar} />
-          ))}
-        </ul>
-      )}
+      {protocolos && protocolos.length > 0 && (
+        <div className="mt-6 space-y-6">
+          <section aria-labelledby="presidente-por-asignar">
+            <h3 id="presidente-por-asignar" className="text-base font-bold text-slate-800">
+              Por asignar sinodales ({sinSinodales.length})
+            </h3>
+            {sinSinodales.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-600">
+                No hay protocolos turnados a tu Academia que esperen sinodales.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {sinSinodales.map((p) => (
+                  <TarjetaProtocolo
+                    key={`${p.id}-${p.sinodales.map((s) => s.id).join("-")}`}
+                    protocolo={p}
+                    miembros={miembros}
+                    onGuardado={cargar}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
-      {cerrados.length > 0 && (
-        <>
-          <h3 className="mt-8 text-base font-bold text-slate-800">Con dictamen ({cerrados.length})</h3>
-          <ul className="mt-3 space-y-3">
-            {cerrados.map((p) => (
-              <TarjetaProtocolo key={p.id} protocolo={p} miembros={miembros} onGuardado={cargar} />
-            ))}
-          </ul>
-        </>
+          <section aria-labelledby="presidente-en-evaluacion">
+            <h3 id="presidente-en-evaluacion" className="text-base font-bold text-slate-800">
+              En evaluación ({enEvaluacion.length})
+            </h3>
+            {enEvaluacion.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-600">No hay protocolos en evaluación en este momento.</p>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {enEvaluacion.map((p) => (
+                  <TarjetaProtocolo
+                    key={`${p.id}-${p.sinodales.map((s) => s.id).join("-")}`}
+                    protocolo={p}
+                    miembros={miembros}
+                    onGuardado={cargar}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {cerrados.length > 0 && (
+            <details
+              open={mostrarCerrados}
+              onToggle={(e) => setDictamenAbierto(e.currentTarget.open)}
+              className="group/dictamen min-w-0 rounded-2xl border border-slate-200 bg-slate-50/50"
+            >
+              <summary
+                className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 [&::-webkit-details-marker]:hidden ${claseFoco}`}
+              >
+                <span className="text-base font-bold text-slate-800">Con dictamen ({cerrados.length})</span>
+                <span aria-hidden="true" className="text-slate-600 transition group-open/dictamen:rotate-180">
+                  ▾
+                </span>
+              </summary>
+              <ul className="space-y-3 border-t border-slate-200 p-4">
+                {cerrados.map((p) => (
+                  <TarjetaProtocolo key={p.id} protocolo={p} miembros={miembros} onGuardado={cargar} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
     </div>
   );

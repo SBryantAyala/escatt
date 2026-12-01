@@ -17,7 +17,7 @@ const PESTANAS_BASE = [
   { id: "evaluar", etiqueta: "Por evaluar" },
   { id: "dirijo", etiqueta: "Que dirijo" },
 ];
-const PESTANA_ACADEMIA = { id: "academia", etiqueta: "Sinodales de mi Academia" };
+const PESTANA_ACADEMIA = { id: "academia", etiqueta: "Sinodales" };
 
 export default function VistaDocente({ actor }) {
   const presidente = tieneRol(actor, "presidente_academia");

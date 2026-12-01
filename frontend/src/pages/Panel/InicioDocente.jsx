@@ -69,15 +69,18 @@ function EnlaceVerTodo({ to, children }) {
   );
 }
 
-function Pendientes({ porEvaluar, dirigidos }) {
+function Pendientes({ porEvaluar, dirigidos, turnados, esPresidente }) {
   if (porEvaluar.error) return <AvisoError texto={`No se pudieron cargar tus evaluaciones. ${porEvaluar.error}`} />;
-  if (!porEvaluar.datos) return <Esqueleto className="h-28 w-full !rounded-[20px]" />;
+  if (!porEvaluar.datos || (esPresidente && !turnados.datos && !turnados.error)) {
+    return <Esqueleto className="h-28 w-full !rounded-[20px]" />;
+  }
 
   const asignados = porEvaluar.datos;
   const pendientes = asignados.filter((p) => !p.mi_evaluacion && p.estado === "en_evaluacion");
   const alertasDirigidos = (dirigidos.datos ?? []).filter((p) => p.estado === "no_aprobado" || p.estado === "baja");
+  const esperanSinodales = esPresidente ? (turnados.datos ?? []).filter((p) => p.estado === "registrado").length : 0;
 
-  if (pendientes.length === 0 && alertasDirigidos.length === 0) {
+  if (pendientes.length === 0 && alertasDirigidos.length === 0 && esperanSinodales === 0) {
     return (
       <div className="flex items-start gap-4 rounded-[20px] border border-emerald-100 bg-emerald-50/60 p-5">
         <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
@@ -98,6 +101,33 @@ function Pendientes({ porEvaluar, dirigidos }) {
   const visibles = pendientes.slice(0, MAX_PENDIENTES);
   return (
     <div className="space-y-3">
+      {esperanSinodales > 0 && (
+        <div className="flex flex-col items-start justify-between gap-4 rounded-[20px] border border-sky-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
+          <div className="flex min-w-0 flex-1 items-start gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-[#1878B6]">
+              <IconoUsuarios className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-bold text-slate-800">
+                {esperanSinodales === 1
+                  ? "1 protocolo espera sinodales en tu academia"
+                  : `${esperanSinodales} protocolos esperan sinodales en tu academia`}
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                {esperanSinodales === 1
+                  ? "Asigna tres sinodales para iniciar su evaluación."
+                  : "Asigna tres sinodales a cada protocolo para iniciar su evaluación."}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/panel/protocolo?tab=academia"
+            className={`inline-flex shrink-0 items-center shadow-md ${claseBotonPrimario}`}
+          >
+            Asignar sinodales →
+          </Link>
+        </div>
+      )}
       {visibles.length > 0 && (
         <ul className="space-y-3">
           {visibles.map((p) => (
@@ -260,8 +290,9 @@ function MiAcademia({ usuario, academias, turnados, esPresidente }) {
       : `Preside ${academia.presidente.nombre_completo}`;
 
   const lista = turnados.datos ?? [];
+  const esperanSinodales = lista.filter((p) => p.estado === "registrado").length;
   const resumenPresidente = [
-    { etiqueta: "Esperan sinodales", valor: lista.filter((p) => p.estado === "registrado").length },
+    { etiqueta: "Esperan sinodales", valor: esperanSinodales, destacar: esperanSinodales > 0 },
     { etiqueta: "En evaluación", valor: lista.filter((p) => p.estado === "en_evaluacion").length },
     {
       etiqueta: "Con dictamen",
@@ -291,19 +322,38 @@ function MiAcademia({ usuario, academias, turnados, esPresidente }) {
             ) : !turnados.datos ? (
               <Esqueleto className="mt-2 h-16 w-full" />
             ) : (
-              <dl className="mt-2 grid grid-cols-3 gap-2">
-                {resumenPresidente.map((r) => (
-                  <div key={r.etiqueta} className="flex flex-col-reverse justify-end rounded-xl bg-slate-50 px-3 py-2.5">
-                    <dt className="mt-0.5 text-xs leading-snug text-slate-600">{r.etiqueta}</dt>
-                    <dd className="text-xl font-bold tabular-nums text-slate-800">{r.valor}</dd>
-                  </div>
-                ))}
-              </dl>
+              <>
+                <dl className="mt-2 grid grid-cols-3 gap-2">
+                  {resumenPresidente.map((r) => (
+                    <div
+                      key={r.etiqueta}
+                      className={`flex flex-col-reverse justify-end rounded-xl px-3 py-2.5 ${
+                        r.destacar ? "bg-sky-50 ring-1 ring-sky-200" : "bg-slate-50"
+                      }`}
+                    >
+                      <dt className="mt-0.5 text-xs leading-snug text-slate-600">{r.etiqueta}</dt>
+                      <dd className={`text-xl font-bold tabular-nums ${r.destacar ? "text-[#102D4B]" : "text-slate-800"}`}>
+                        {r.valor}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <Link
+                  to="/panel/protocolo?tab=academia"
+                  className={`mt-2 inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[#1878B6] transition hover:bg-sky-50 ${claseFoco}`}
+                >
+                  Asignar sinodales →
+                </Link>
+              </>
             )}
           </div>
         )}
 
-        {esPresidente && <EnlaceVerTodo to="/panel/mi-academia">Ver integrantes</EnlaceVerTodo>}
+        {esPresidente && (
+          <div className="border-t border-slate-100 pt-2">
+            <EnlaceVerTodo to="/panel/mi-academia">Ver integrantes</EnlaceVerTodo>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -340,7 +390,7 @@ export default function InicioDocente({ usuario }) {
         >
           Requiere tu atención
         </TituloSeccion>
-        <Pendientes porEvaluar={porEvaluar} dirigidos={dirigidos} />
+        <Pendientes porEvaluar={porEvaluar} dirigidos={dirigidos} turnados={turnados} esPresidente={esPresidente} />
       </section>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
