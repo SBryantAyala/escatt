@@ -41,7 +41,7 @@ function formatearDirectores(directores, yoId) {
     .join(" · ");
 }
 
-export default function VistaDirector({ encabezado = true, activo = true, onCargado }) {
+export default function VistaDirector({ encabezado = true, activo = true, onCargado, onContar }) {
   const { usuario } = useSesion();
   const [params] = useSearchParams();
   const protocoloObjetivo = Number(params.get("protocolo")) || null;
@@ -62,8 +62,11 @@ export default function VistaDirector({ encabezado = true, activo = true, onCarg
   }, [cargar]);
 
   useEffect(() => {
-    if (protocolos) onCargado?.(protocolos);
-  }, [protocolos, onCargado]);
+    if (protocolos) {
+      onCargado?.(protocolos);
+      onContar?.(protocolos.length);
+    }
+  }, [protocolos, onCargado, onContar]);
 
   const ordenados = useMemo(
     () => (protocolos ? [...protocolos].sort((a, b) => prioridadProtocolo(a) - prioridadProtocolo(b)) : null),

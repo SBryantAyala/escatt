@@ -148,7 +148,7 @@ function FormularioEvaluacion({ protocolo, onEntregada }) {
   );
 }
 
-export default function VistaSinodal({ encabezado = true, activo = true, onCargado }) {
+export default function VistaSinodal({ encabezado = true, activo = true, onCargado, onContar }) {
   const aviso = useAviso();
   const [params] = useSearchParams();
   const protocoloObjetivo = Number(params.get("protocolo")) || null;
@@ -169,8 +169,11 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
   }, [cargar]);
 
   useEffect(() => {
-    if (protocolos) onCargado?.(protocolos);
-  }, [protocolos, onCargado]);
+    if (protocolos) {
+      onCargado?.(protocolos);
+      onContar?.(protocolos.filter((p) => !p.mi_evaluacion && p.estado === "en_evaluacion").length);
+    }
+  }, [protocolos, onCargado, onContar]);
 
   const listaPendientes = protocolos?.filter((p) => !p.mi_evaluacion && p.estado === "en_evaluacion") ?? [];
   const listaDictaminados = protocolos?.filter((p) => p.mi_evaluacion || p.estado !== "en_evaluacion") ?? [];

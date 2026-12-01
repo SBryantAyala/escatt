@@ -32,7 +32,7 @@ const FILTROS = [
   { id: "todos", etiqueta: "Todos" },
 ];
 
-export default function VistaValidacion({ actor }) {
+export default function VistaValidacion({ actor, onContar }) {
   const aviso = useAviso();
   const puedeValidar = tieneRol(actor, "catt_ejecutivo");
   const puedeCargarPadron = tieneRol(actor, ...ROLES_GESTION);
@@ -48,10 +48,15 @@ export default function VistaValidacion({ actor }) {
     setCargando(true);
     setErrorCarga(null);
     api(`/api/elegibilidad?estado=${filtro}`)
-      .then((data) => setRegistros(Array.isArray(data) ? data : []))
+      .then((data) => {
+        const lista = Array.isArray(data) ? data : [];
+        setRegistros(lista);
+        if (filtro === "pendiente") onContar?.(lista.length);
+        else if (filtro === "todos") onContar?.(lista.filter((r) => r.estado === "pendiente").length);
+      })
       .catch((e) => setErrorCarga(e.message))
       .finally(() => setCargando(false));
-  }, [filtro]);
+  }, [filtro, onContar]);
 
   useEffect(() => {
     cargar();
