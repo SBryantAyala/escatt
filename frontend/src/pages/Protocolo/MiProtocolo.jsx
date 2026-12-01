@@ -344,7 +344,7 @@ function EncabezadoMiProtocolo() {
 // `onSalir` avisa a la pantalla cuando el alumno se sale del equipo, para que
 // las demás secciones recarguen.
 // `onReenviado` hace lo mismo cuando reenvía su protocolo corregido (HU-23).
-export default function MiProtocolo({ actor, onSalir, onReenviado }) {
+export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCargado }) {
   const aviso = useAviso();
   const [protocolos, setProtocolos] = useState(null);
   const [solicitudesTitulo, setSolicitudesTitulo] = useState([]);
@@ -357,12 +357,14 @@ export default function MiProtocolo({ actor, onSalir, onReenviado }) {
     setErrorCarga(null);
     Promise.all([api("/api/protocolos/mio"), api("/api/cambios-titulo/mias"), api("/api/elegibilidad/mi")])
       .then(([data, mias, elegibilidad]) => {
-        setProtocolos(Array.isArray(data) ? data : []);
+        const lista = Array.isArray(data) ? data : [];
+        setProtocolos(lista);
         setSolicitudesTitulo(Array.isArray(mias) ? mias : []);
         setEstadoElegibilidad(Array.isArray(elegibilidad) ? (elegibilidad[0]?.estado ?? null) : null);
+        onProtocoloCargado?.(lista[0] ?? null);
       })
       .catch((e) => setErrorCarga(e.message));
-  }, []);
+  }, [onProtocoloCargado]);
 
   useEffect(() => {
     cargar();
