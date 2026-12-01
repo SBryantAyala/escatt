@@ -8,8 +8,9 @@ import pg from "pg";
 //   A. errores del reenvío      B. reenvío feliz        C. ronda 2 aprobada
 //   D. ronda 2 con rechazo: baja y solicitudes cerradas; registrar otro
 //   E. interacción con el cambio de título y la sustitución de sinodales
+//   F. datos y privacidad del listado de protocolos dirigidos
 
-const SEC = process.env.SECCIONES || "ABCDE";
+const SEC = process.env.SECCIONES || "ABCDEF";
 const BASE = process.env.API_URL || "http://localhost:3000/api";
 const pool = new pg.Pool({
   host: process.env.PGHOST || "localhost",
@@ -93,6 +94,55 @@ const subidosAlInicio = archivosSubidos();
 const cambiosTituloAlInicio = archivosCambiosTitulo();
 const creados = []; // archivos que deja la suite, para borrarlos al final
 const solicitudesCreadas = []; // solicitudes de cambio de título, para borrar sus constancias
+
+if (SEC.includes("F")) {
+  console.log("F. datos y privacidad de protocolos dirigidos");
+  const tRoberto = await login("roberto.mendoza@ipn.mx", "DocenteDemo1");
+  const tPatricia = await login("patricia.guzman@ipn.mx", "DocenteDemo1");
+  const tFrancisco = await login("francisco.cabanas@ipn.mx", "DocenteDemo1");
+  const tMonica = await login("mriverad@ipn.mx", "DocenteDemo1");
+  const sinTurnarId = await idPorTitulo("Plataforma web para el seguimiento de trabajos terminales");
+  const turnadoId = await idPorTitulo("Aplicación móvil para la gestión de laboratorios");
+  const aprobadoId = await idPorTitulo("Análisis de series de tiempo para consumo energético");
+
+  async function dirigidos(token, query = "") {
+    const r = await llamar("GET", `/protocolos/dirigidos${query}`, token);
+    if (r.status !== 200) throw new Error(`dirigidos: ${r.status} ${JSON.stringify(r.datos)}`);
+    return new Map(r.datos.map((p) => [p.id, p]));
+  }
+  function entregas(p, valores, descripcion) {
+    verificar(descripcion, JSON.stringify(p?.sinodales) === JSON.stringify(valores.map((entrego) => ({ entrego }))), JSON.stringify(p?.sinodales));
+  }
+
+  const roberto = await dirigidos(tRoberto, `?docente_id=${await idDe("francisco.cabanas@ipn.mx")}&id=${P7}`);
+  const sinTurnar = roberto.get(sinTurnarId);
+  verificar("Academia nula antes de turnar", sinTurnar?.academia === null);
+  entregas(sinTurnar, [], "sin Academia ni sinodales");
+  verificar("los parámetros no permiten consultar protocolos de otro director", roberto.has(P4) && !roberto.has(P7) && !roberto.has(turnadoId));
+  const porEvaluar = await llamar("GET", "/protocolos/por-evaluar", tGabriela);
+  const fichaSinodal = porEvaluar.datos.find((p) => p.id === P4);
+  const rondaUno = roberto.get(P4);
+  const academia = rondaUno?.academia;
+  verificar("resumen vigente igual al de por-evaluar", Boolean(rondaUno?.resumen) && rondaUno.resumen === fichaSinodal?.resumen);
+  verificar("Academia asignada con id y nombre", academia?.id === fichaSinodal?.academia?.id &&
+    academia?.nombre === "Academia de Ciencias de la Computación" && Object.keys(academia).length === 2);
+  entregas(rondaUno, [false, false, true], "una entrega en ronda 1 con indicadores anónimos");
+  verificar("observaciones ocultas durante evaluación", JSON.stringify(rondaUno?.observaciones) === "[]");
+
+  const patricia = await dirigidos(tPatricia);
+  entregas(patricia.get(aprobadoId), [true, true, true], "tres entregas al completar la evaluación");
+  const francisco = await dirigidos(tFrancisco);
+  entregas(francisco.get(turnadoId), [], "Academia asignada antes de nombrar sinodales");
+  verificar("protocolo de ronda 2 visible a su director", francisco.get(P7)?.ronda === 2);
+  entregas(francisco.get(P7), [false, false, true], "ronda 2 cuenta la aprobación conservada y omite los dictámenes archivados");
+
+  const sinodales = await Promise.all(
+    ["claudia.espinoza@ipn.mx", "norma.guerrero@ipn.mx", "mriverad@ipn.mx"].map(idDe),
+  );
+  const asignacion = await llamar("PUT", `/protocolos/${turnadoId}/sinodales`, tMonica, { sinodales });
+  verificar("se asignan los tres sinodales de la Academia", asignacion.status === 200, JSON.stringify(asignacion.datos));
+  entregas((await dirigidos(tFrancisco)).get(turnadoId), [false, false, false], "tres sinodales con cero entregas");
+}
 
 console.log("A. errores del reenvío");
 if (SEC.includes("A")) {
