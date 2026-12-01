@@ -3,7 +3,7 @@ import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import { useAviso } from "../../components/ui/Avisos";
 import { api } from "../../lib/api";
-import { claseArchivo, claseBotonPrimario } from "./estilos";
+import { claseArchivo, claseBotonPrimario, claseBotonSecundario } from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 async function contarFilas(archivo) {
@@ -19,6 +19,7 @@ export default function PanelPadron({ puedeCargar, onCargado }) {
   const entrada = useRef(null);
   const [estado, setEstado] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
+  const [abierto, setAbierto] = useState(false);
   const [archivo, setArchivo] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState(null);
@@ -58,6 +59,7 @@ export default function PanelPadron({ puedeCargar, onCargado }) {
       const nuevo = await api("/api/padron", { method: "POST", body: cuerpo });
       setEstado(nuevo);
       setArchivo(null);
+      setAbierto(false);
       if (entrada.current) entrada.current.value = "";
       aviso.exito(`Padrón cargado: ${nuevo.total.toLocaleString("es-MX")} boletas.`);
       onCargado?.();
@@ -72,29 +74,45 @@ export default function PanelPadron({ puedeCargar, onCargado }) {
 
   return (
     <section aria-labelledby="padron-titulo" className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-      <h3 id="padron-titulo" className="text-sm font-semibold text-slate-800">
-        Padrón de boletas para cotejar el kárdex
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 id="padron-titulo" className="text-sm font-semibold text-slate-800">
+            Padrón de boletas para cotejar el kárdex
+          </h3>
 
-      {errorCarga && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
-          No se pudo consultar el padrón. {errorCarga}
-        </p>
-      )}
-      {!estado && !errorCarga && <Esqueleto className="mt-2 h-5 w-2/3" />}
-      {estado && (
-        <p className="mt-1 text-sm text-slate-600">
-          {estado.cargado
-            ? `${estado.total.toLocaleString("es-MX")} boletas · ${estado.archivo} · cargado el ${formatearFecha(estado.cargado_en)}${estado.cargado_por ? ` por ${estado.cargado_por}` : ""}`
-            : "Todavía no hay un padrón cargado. Sin él no se puede cotejar la boleta del alumno."}
-        </p>
-      )}
-      <p className="mt-1 text-xs text-slate-500">
-        El cotejo es informativo: la decisión de elegibilidad sigue siendo de quien valida.
-      </p>
+          {errorCarga && (
+            <p role="alert" className="mt-1 text-sm text-red-700">
+              No se pudo consultar el padrón. {errorCarga}
+            </p>
+          )}
+          {!estado && !errorCarga && <Esqueleto className="mt-1.5 h-5 w-2/3" />}
+          {estado && (
+            <p className="mt-1 text-sm text-slate-600">
+              {estado.cargado
+                ? `Padrón: ${estado.total.toLocaleString("es-MX")} boletas · ${estado.archivo} · cargado el ${formatearFecha(estado.cargado_en)}${estado.cargado_por ? ` por ${estado.cargado_por}` : ""}`
+                : "Padrón: sin cargar"}
+            </p>
+          )}
+        </div>
 
-      {puedeCargar && (
-        <form onSubmit={revisar} className="mt-3 space-y-3">
+        {puedeCargar && estado && (
+          <button
+            type="button"
+            aria-expanded={abierto}
+            aria-controls="padron-formulario"
+            onClick={() => setAbierto((v) => !v)}
+            className={`shrink-0 bg-white ${claseBotonSecundario}`}
+          >
+            {abierto ? "Cerrar" : estado.cargado ? "Reemplazar padrón" : "Cargar padrón"}
+          </button>
+        )}
+      </div>
+
+      {puedeCargar && abierto && (
+        <form id="padron-formulario" onSubmit={revisar} className="mt-4 space-y-3 border-t border-slate-200 pt-4">
+          <p className="text-xs text-slate-600">
+            El cotejo es informativo: la decisión de elegibilidad sigue siendo de quien valida.
+          </p>
           <div>
             <label htmlFor="padron-archivo" className="mb-1.5 block text-sm font-semibold text-slate-800">
               Archivo CSV
@@ -110,7 +128,7 @@ export default function PanelPadron({ puedeCargar, onCargado }) {
               }}
               className={claseArchivo}
             />
-            <p className="mt-1.5 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-slate-600">
               Una columna «boleta» de 10 dígitos; «nombre» y «carrera» son opcionales. Al cargar uno nuevo se reemplaza
               el anterior.
             </p>

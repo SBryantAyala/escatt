@@ -219,7 +219,7 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
   );
 }
 
-export default function VistaSinodalesPresidente({ actor, encabezado = true, onCargado }) {
+export default function VistaSinodalesPresidente({ actor, encabezado = true, onCargado, onContar }) {
   const [protocolos, setProtocolos] = useState(null);
   const [miembros, setMiembros] = useState([]);
   const [errorCarga, setErrorCarga] = useState(null);
@@ -247,8 +247,11 @@ export default function VistaSinodalesPresidente({ actor, encabezado = true, onC
   }, [cargar]);
 
   useEffect(() => {
-    if (protocolos) onCargado?.(protocolos);
-  }, [protocolos, onCargado]);
+    if (protocolos) {
+      onCargado?.(protocolos);
+      onContar?.(protocolos.filter((p) => p.estado === "registrado" && p.sinodales.length === 0).length);
+    }
+  }, [protocolos, onCargado, onContar]);
 
   const sinSinodales = protocolos?.filter((p) => p.estado === "registrado") ?? [];
   const enEvaluacion = protocolos?.filter((p) => p.estado === "en_evaluacion") ?? [];

@@ -225,7 +225,7 @@ function Solicitud({ solicitud, puedeResolver, onResuelta, onDesactualizada }) {
   );
 }
 
-export default function VistaCambiosTitulo({ actor }) {
+export default function VistaCambiosTitulo({ actor, onContar }) {
   const [solicitudes, setSolicitudes] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
   const puedeResolver = tieneRol(actor, "catt_ejecutivo", "catt_auxiliar");
@@ -240,6 +240,10 @@ export default function VistaCambiosTitulo({ actor }) {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    if (solicitudes) onContar?.(solicitudes.filter((s) => s.estado === "pendiente").length);
+  }, [solicitudes, onContar]);
 
 
   const pendientes = solicitudes?.filter((s) => s.estado === "pendiente").length ?? 0;

@@ -92,7 +92,7 @@ function TarjetaTurno({ protocolo, academias, onTurnado }) {
   );
 }
 
-export default function VistaTurnar() {
+export default function VistaTurnar({ onContar }) {
   const [protocolos, setProtocolos] = useState(null);
   const [academias, setAcademias] = useState([]);
   const [errorCarga, setErrorCarga] = useState(null);
@@ -110,6 +110,10 @@ export default function VistaTurnar() {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    if (protocolos) onContar?.(protocolos.filter((p) => !p.academia).length);
+  }, [protocolos, onContar]);
 
   const sinTurnar = protocolos?.filter((p) => !p.academia) ?? [];
   const corregibles = protocolos?.filter((p) => p.academia && p.sinodales.length === 0) ?? [];

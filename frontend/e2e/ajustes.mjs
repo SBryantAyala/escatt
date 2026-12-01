@@ -40,6 +40,7 @@ const browser = await chromium.launch();
 console.log("A. HU-19 y padrón (Secretario Ejecutivo)");
 let { ctx, page } = await abrir(browser, "karla.islas@ipn.mx", "PersonalDemo1");
 await page.goto(`${BASE}/panel/protocolo`);
+await page.getByRole("tab", { name: /^Por turnar/ }).click();
 await page.getByRole("heading", { name: "Turnar protocolos a Academia" }).waitFor();
 await page.getByText("Sin turnar (2)").waitFor().catch(() => {});
 check(await page.getByText("Sin turnar (2)").count() === 1, "lista los 2 protocolos sin turnar");
@@ -52,11 +53,13 @@ check(sql("SELECT academia_id FROM protocolos WHERE id=1") === "2", "el protocol
 check(await page.getByText("Turnados sin sinodales (2)").count() === 1, "aparece en 'Turnados sin sinodales' para corregir");
 await page.screenshot({ path: `${DIR}/shots/aj-turnar.png`, fullPage: true });
 
-await page.getByRole("heading", { name: "Elegibilidad para Trabajo Terminal" }).scrollIntoViewIfNeeded();
-check(await page.getByText("Todavía no hay un padrón cargado").count() === 1, "sin padrón cargado lo dice");
+await page.getByRole("tab", { name: /^Elegibilidad/ }).click();
+await page.getByRole("heading", { name: "Elegibilidad para Trabajo Terminal" }).waitFor();
+check(await page.getByText("Padrón: sin cargar").count() === 1, "sin padrón cargado lo dice");
 await page.getByRole("button", { name: "Todos" }).click();
 await page.getByText("Sin padrón para cotejar").first().waitFor();
 check(true, "las solicitudes muestran 'Sin padrón para cotejar'");
+await page.getByRole("button", { name: "Cargar padrón" }).click();
 await page.getByRole("button", { name: "Cargar padrón" }).click();
 check(await page.getByText("Elige el archivo CSV").count() >= 1, "pide archivo");
 await page.locator("#padron-archivo").setInputFiles({ name: "malo.csv", mimeType: "text/csv", buffer: Buffer.from("boleta\n123\n") });
@@ -73,6 +76,7 @@ await page.getByText(/1 boletas · padron-2026\.csv/).waitFor();
 check(true, "carga el padrón y muestra archivo y total");
 await page.getByText("Boleta en el padrón").first().waitFor();
 check(await page.getByText("Boleta no está en el padrón").count() >= 1, "marca coincidencias y no coincidencias");
+await page.getByRole("button", { name: "Reemplazar padrón" }).click();
 await page.locator("#padron-archivo").setInputFiles({ name: "nuevo.csv", mimeType: "text/csv", buffer: Buffer.from(`${boletaDiego}\n2021630999\n`) });
 await page.getByRole("button", { name: "Reemplazar padrón" }).click();
 await page.getByRole("dialog").getByText(/Se reemplazarán las 1 boletas actuales \(padron-2026\.csv\) por las 2 de «nuevo\.csv»/).waitFor();
@@ -249,7 +253,7 @@ await ctx.close();
 
 console.log("F. móvil 390 px");
 for (const [correo, pass, url, titulo] of [
-  ["karla.islas@ipn.mx", "PersonalDemo1", "/panel/protocolo", "Turnar protocolos a Academia"],
+  ["karla.islas@ipn.mx", "PersonalDemo1", "/panel/protocolo", "Protocolos"],
   ["sandra.diaz@ipn.mx", "DocenteDemo1", "/panel/protocolo?tab=academia", "Mis protocolos"],
   ["karla.islas@ipn.mx", "PersonalDemo1", "/panel/usuarios/nuevo?perfil=alumno", "Alta de alumno"],
 ]) {
