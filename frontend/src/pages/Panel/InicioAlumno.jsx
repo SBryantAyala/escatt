@@ -186,7 +186,7 @@ export default function InicioAlumno({ usuario }) {
       </section>
 
       <p className="text-center text-xs text-slate-600">
-        Más secciones (Trabajo Terminal, Presentaciones) estarán disponibles en un próximo sprint.
+        Próximamente podrás consultar Trabajo Terminal y Presentaciones aquí.
       </p>
     </div>
   );

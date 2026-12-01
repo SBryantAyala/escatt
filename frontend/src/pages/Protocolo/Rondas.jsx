@@ -73,7 +73,7 @@ export function Versiones({ protocolo }) {
                 Descargar documento de la ronda {v.ronda}
               </button>
             ) : (
-              <p className="mt-1 text-xs text-slate-500">Documento de la ronda {v.ronda}: no almacenado</p>
+              <p className="mt-1 text-xs text-slate-500">Documento de la ronda {v.ronda}: sin documento adjunto</p>
             )}
           </li>
         ))}
