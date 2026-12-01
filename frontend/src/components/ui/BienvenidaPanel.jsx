@@ -14,8 +14,8 @@ export default function BienvenidaPanel({ etiqueta, nombre, descripcion }) {
   return (
     <header className="inicio-bienvenida relative flex min-h-36 flex-wrap items-center justify-between gap-x-6 gap-y-4 overflow-hidden rounded-[24px] border border-white/15 p-5 text-white sm:px-7">
       <div className="relative z-10 min-w-0 flex-1 basis-64">
-        <p className="mb-3 inline-flex max-w-full rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-medium text-white">
-          <span className="truncate">{etiqueta}</span>
+        <p className="mb-3 inline-flex max-w-full rounded-2xl border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium leading-snug text-white">
+          <span className="whitespace-normal break-words">{etiqueta}</span>
         </p>
         <h1 className="text-2xl font-bold leading-tight text-white">
           <span className="font-normal text-sky-100">Hola,</span> {nombre}
