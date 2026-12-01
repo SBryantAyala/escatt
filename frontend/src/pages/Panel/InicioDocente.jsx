@@ -90,7 +90,9 @@ function Pendientes({ porEvaluar, dirigidos, turnados, esPresidente }) {
           <p className="font-bold text-slate-800">Estás al día</p>
           <p className="mt-1 text-sm text-slate-600">
             {asignados.length === 0
-              ? "No tienes protocolos asignados como sinodal. Cuando el Presidente de tu academia te asigne uno, aparecerá aquí."
+              ? esPresidente
+                ? "No tienes protocolos asignados como sinodal ni protocolos esperando sinodales en tu academia."
+                : "No tienes protocolos asignados como sinodal. Cuando el Presidente de tu academia te asigne uno, aparecerá aquí."
               : "Ya entregaste todas tus evaluaciones. Puedes consultarlas en Mis protocolos."}
           </p>
         </div>
