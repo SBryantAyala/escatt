@@ -4,8 +4,15 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api, descargarArchivo } from "../../lib/api";
-import { AZUL_MEDIO } from "../../lib/theme";
-import { claseArchivo, claseBotonSecundario, claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
+import {
+  claseArchivo,
+  claseBotonPrimarioBase,
+  claseBotonSecundario,
+  claseIconoSecundario,
+  claseInput,
+  claseLabel,
+  claseTituloSecundario,
+} from "./estilos";
 import { formatearFecha } from "../../lib/fechas";
 
 // Pantalla: elegibilidad del alumno para TT (HU-12). Sube evidencia
@@ -123,7 +130,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
           </label>
           <label className="block min-w-0">
             <span className={claseLabel}>
-              {externa ? "Carta de participación" : "Kárdex"} (PDF, JPG o PNG)
+              {externa ? "Carta de participación" : "Kárdex"} (PDF, JPG o PNG, máx. 10 MB)
             </span>
             <input
               ref={inputArchivoRef}
@@ -137,8 +144,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
         <button
           type="submit"
           disabled={enviando}
-          className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full px-6 text-sm font-bold text-white shadow-md transition hover:shadow-lg disabled:opacity-60"
-          style={{ backgroundColor: AZUL_MEDIO }}
+          className={`mt-5 inline-flex min-h-12 items-center gap-2 px-6 font-bold shadow-md hover:shadow-lg ${claseBotonPrimarioBase}`}
         >
           {enviando ? "Enviando…" : "Subir evidencia"}
         </button>
@@ -208,7 +214,13 @@ export default function VistaAlumno({ actor, onEnviado }) {
             <IconoDocumento className="h-5 w-5" />
           </span>
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <h2 className={claseTituloSecundario}>Elegibilidad para Trabajo Terminal</h2>
+            <h2
+            id="elegibilidad-tt"
+            tabIndex={-1}
+            className={`${claseTituloSecundario} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500`}
+          >
+            Elegibilidad para Trabajo Terminal
+          </h2>
             <Etiqueta variante={ESTADOS.elegible.variante}>
               {ESTADOS.elegible.etiqueta} · {ultima.periodo}
             </Etiqueta>
@@ -229,7 +241,13 @@ export default function VistaAlumno({ actor, onEnviado }) {
           <IconoDocumento className="h-5 w-5" />
         </span>
         <div>
-          <h2 className={claseTituloSecundario}>Elegibilidad para Trabajo Terminal</h2>
+          <h2
+            id="elegibilidad-tt"
+            tabIndex={-1}
+            className={`${claseTituloSecundario} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500`}
+          >
+            Elegibilidad para Trabajo Terminal
+          </h2>
           <p className="mt-1 text-sm text-slate-600">Sube tu evidencia y revisa el estado de tu solicitud</p>
         </div>
       </div>

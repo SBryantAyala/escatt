@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
@@ -35,7 +36,7 @@ const AVISO_REINICIO = {
     "Si la CATT lo aprueba, tu protocolo vuelve a evaluación con los mismos sinodales, que lo evalúan de nuevo con el título nuevo. Cuenta como tu única corrección y reenvío. Si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal.",
 };
 
-export default function CambioTitulo({ actor }) {
+export default function CambioTitulo({ actor, alternativaReenvio = false }) {
   const aviso = useAviso();
   const [protocolo, setProtocolo] = useState(null);
   const [solicitudes, setSolicitudes] = useState([]);
@@ -43,6 +44,7 @@ export default function CambioTitulo({ actor }) {
   const [errorCarga, setErrorCarga] = useState(null);
   const [titulo, setTitulo] = useState("");
   const [motivo, setMotivo] = useState("");
+  const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const constanciaRef = useRef(null);
   const protocoloRef = useRef(null);
@@ -86,13 +88,22 @@ export default function CambioTitulo({ actor }) {
   // no se les muestra la sección.
   if (!soyResponsable || !puedeSolicitar) return null;
 
-  async function enviar(e) {
+  function revisar(e) {
     e.preventDefault();
     const constancia = constanciaRef.current?.files?.[0];
-    const corregido = protocoloRef.current?.files?.[0];
     if (!titulo.trim()) return aviso.error("Escribe el nuevo título");
     if (!motivo.trim()) return aviso.error("Explica el motivo del cambio");
     if (!constancia) return aviso.error("Adjunta el formato de cambio de título firmado (PDF, JPG o PNG)");
+    setConfirmando(true);
+  }
+
+  async function confirmarEnvio() {
+    const constancia = constanciaRef.current?.files?.[0];
+    const corregido = protocoloRef.current?.files?.[0];
+    if (!constancia) {
+      setConfirmando(false);
+      return aviso.error("Adjunta el formato de cambio de título firmado (PDF, JPG o PNG)");
+    }
 
     const datos = new FormData();
     datos.append("titulo_propuesto", titulo.trim());
@@ -103,6 +114,7 @@ export default function CambioTitulo({ actor }) {
     setEnviando(true);
     try {
       await api("/api/cambios-titulo", { method: "POST", body: datos });
+      setConfirmando(false);
       aviso.exito("Solicitud enviada. La CATT la revisará.");
       setTitulo("");
       setMotivo("");
@@ -110,6 +122,7 @@ export default function CambioTitulo({ actor }) {
       if (protocoloRef.current) protocoloRef.current.value = "";
       cargar();
     } catch (err) {
+      setConfirmando(false);
       aviso.error(err.message);
       if (err.status === 409) cargar();
     } finally {
@@ -123,31 +136,19 @@ export default function CambioTitulo({ actor }) {
     );
   }
 
-  return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-3">
-        <span className={claseIconoSecundario}>
-          <IconoDocumento className="h-5 w-5" />
-        </span>
-        <div>
-          <h2 className={claseTituloSecundario}>Cambio de título</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Si tus sinodales o directores observaron el título, solicita cambiarlo y presentarlo de nuevo
-          </p>
-        </div>
-      </div>
-
+  const contenido = (
+    <>
       {pendiente ? (
-        <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           Tu solicitud para cambiar el título a «{pendiente.titulo_propuesto}» está en revisión. No puedes enviar otra
           hasta que la CATT la resuelva.
         </p>
       ) : null}
       {!pendiente && (
           <form
-            onSubmit={enviar}
+            onSubmit={revisar}
             noValidate
-            className={`mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 ${enviando ? "opacity-70" : ""}`}
+            className={`mt-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 ${enviando ? "opacity-70" : ""}`}
           >
             <p className="text-sm text-slate-600">
               <span className="font-semibold text-slate-800">Título actual: </span>
@@ -209,6 +210,20 @@ export default function CambioTitulo({ actor }) {
             >
               {enviando ? "Enviando…" : "Enviar solicitud"}
             </button>
+
+            <DialogoConfirmacion
+              abierto={confirmando}
+              titulo="¿Enviar solicitud de cambio de título?"
+              descripcion={
+                protocolo.estado === "no_aprobado"
+                  ? "Si la CATT aprueba este cambio, sustituye tu única oportunidad de corrección y reenvío normal: tu protocolo vuelve a evaluación con el nuevo título y, si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal."
+                  : AVISO_REINICIO[protocolo.estado]
+              }
+              etiquetaConfirmar="Enviar solicitud"
+              cargando={enviando}
+              onConfirmar={confirmarEnvio}
+              onCancelar={() => !enviando && setConfirmando(false)}
+            />
           </form>
       )}
 
@@ -254,6 +269,46 @@ export default function CambioTitulo({ actor }) {
           </ul>
         </div>
       )}
+    </>
+  );
+
+  if (alternativaReenvio) {
+    return (
+      <details className="group min-w-0 rounded-2xl border border-slate-200 bg-white">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 [&::-webkit-details-marker]:hidden">
+          <span className={claseIconoSecundario}>
+            <IconoDocumento className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <h2 className={claseTituloSecundario}>¿Tus sinodales pidieron cambiar el título?</h2>
+            <span className="mt-0.5 block text-sm text-slate-600">
+              Solicitar cambio de título sustituye tu única oportunidad de corrección y reenvío normal.
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-slate-500 transition group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <div className="border-t border-slate-100 px-4 pb-5">{contenido}</div>
+      </details>
+    );
+  }
+
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-3">
+        <span className={claseIconoSecundario}>
+          <IconoDocumento className="h-5 w-5" />
+        </span>
+        <div>
+          <h2 className={claseTituloSecundario}>Cambio de título</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Si tus sinodales o directores observaron el título, solicita cambiarlo y presentarlo de nuevo
+          </p>
+        </div>
+      </div>
+
+      {contenido}
     </div>
   );
 }

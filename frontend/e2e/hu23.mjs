@@ -76,7 +76,7 @@ sql(`DELETE FROM solicitudes_cambio_titulo WHERE id = ${solicitud}`);
 await page.reload();
 await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).waitFor();
 await page.locator(`#reenvio-${P6}-resumen`).waitFor();
-await page.getByRole("heading", { name: "Cambio de título" }).waitFor();
+await page.getByRole("heading", { name: "¿Tus sinodales pidieron cambiar el título?" }).waitFor();
 check(await page.getByLabel("Nuevo título").count() === 1, "en no aprobado sí se ofrece el cambio de título (control)");
 check(await page.getByText("El alcance no está acotado", { exact: false }).count() === 1, "ve las observaciones de quien lo rechazó");
 check(await page.getByText(/El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título/).count() === 1, "avisa que el título va por la solicitud de cambio");
@@ -127,7 +127,7 @@ check(sql(`SELECT count(*) FROM protocolo_sinodales WHERE protocolo_id = ${P7} A
 console.log("D. baja");
 ({ ctx, page } = await abrir(browser, "andres.villalobos@alumno.ipn.mx", "AlumnoDemo1"));
 await page.goto(`${BASE}/panel/protocolo`);
-await queSigue(page).getByText("Tu protocolo causó baja. Consulta con la CATT los pasos a seguir.").waitFor();
+await queSigue(page).getByText("Tu protocolo causó baja. Consulta con la CATT los siguientes pasos.").waitFor();
 check(await queSigue(page).getByRole("button").count() === 0, "«Qué sigue» explica la baja, sin botón");
 check(await page.getByText("Tu protocolo causó baja", { exact: false }).count() === 1, "el aviso de baja no se repite en la ficha");
 check(await page.getByText("Baja", { exact: true }).count() === 1, "etiqueta «Baja»");
@@ -147,7 +147,7 @@ console.log("E. móvil 390 px");
 for (const [correo, password, ruta, espera] of [
   ["sebastian.dominguez@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo está en evaluación. No tienes que hacer nada por ahora."],
   ["renata.ochoa@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Versiones enviadas"],
-  ["andres.villalobos@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo causó baja. Consulta con la CATT los pasos a seguir."],
+  ["andres.villalobos@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo causó baja. Consulta con la CATT los siguientes pasos."],
   ["arturo.delgado@ipn.mx", "DocenteDemo1", "/panel/protocolo?tab=evaluar", "Tu evaluación de la ronda 1:"],
 ]) {
   ({ ctx, page } = await abrir(browser, correo, password, 390));
