@@ -172,7 +172,7 @@ function pasosDe(p) {
 function LineaAvance({ protocolo }) {
   const pasos = pasosDe(protocolo);
   return (
-    <ol aria-label="Avance del protocolo" className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-2 text-sm">
+    <ol aria-label="Avance del protocolo" className="mt-4 flex flex-wrap items-center gap-2 text-sm sm:gap-x-1.5">
       {pasos.map(({ nombre, estado }, i) => (
         <li
           key={nombre}
@@ -198,7 +198,7 @@ function LineaAvance({ protocolo }) {
             {estado === "baja" && <span className="sr-only"> (estado final)</span>}
           </span>
           {i < pasos.length - 1 && (
-            <span aria-hidden="true" className="text-slate-400">
+            <span aria-hidden="true" className="hidden text-slate-400 sm:inline">
               →
             </span>
           )}
