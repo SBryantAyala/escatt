@@ -25,6 +25,7 @@ import {
 } from "../lib/equipo.js";
 import { ROLES_STAFF, tieneRol } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
+import { exigirEtapaAbierta } from "../lib/calendario.js";
 import { registrarBitacora } from "../lib/usuarios.js";
 
 // Módulo 2: protocolos de TT.
@@ -460,7 +461,7 @@ router.post(
     }
 
     const resultado = await enTransaccion(async (client) => {
-      const { rows: prot } = await client.query("SELECT estado FROM protocolos WHERE id = $1 FOR UPDATE", [id]);
+      const { rows: prot } = await client.query("SELECT estado, periodo, ronda FROM protocolos WHERE id = $1 FOR UPDATE", [id]);
       if (!prot[0]) return { status: 404, error: "No existe ese protocolo" };
 
       const { rows: asignado } = await client.query(
@@ -474,6 +475,9 @@ router.post(
       if (prot[0].estado !== "en_evaluacion") {
         return { status: 409, error: "Este protocolo ya no está en evaluación" };
       }
+
+      const etapa = prot[0].ronda === 2 ? "evaluacion_2" : "evaluacion_1";
+      await exigirEtapaAbierta(prot[0].periodo, etapa, undefined, client);
 
       await client.query(
         `UPDATE protocolo_sinodales
@@ -679,6 +683,7 @@ router.post(
         const v = await validarEquipo(client, correos, { periodo, bloquear: true });
         if (v.error) return v;
         const { companeros } = v;
+        await exigirEtapaAbierta(periodo, "registro", undefined, client);
 
         const { rows } = await client.query(
           `INSERT INTO protocolos (alumno_id, titulo, resumen, periodo, visto_bueno_archivo)
@@ -1060,7 +1065,7 @@ router.put(
 
     const resultado = await enTransaccion(async (client) => {
       const { rows: prot } = await client.query(
-        `SELECT p.estado, p.titulo, p.academia_id, ac.presidente_id
+        `SELECT p.estado, p.titulo, p.periodo, p.academia_id, ac.presidente_id
            FROM protocolos p LEFT JOIN academias ac ON ac.id = p.academia_id
           WHERE p.id = $1 FOR UPDATE OF p`,
         [id],
@@ -1106,6 +1111,8 @@ router.put(
       if (directores.length > 0) {
         return { status: 400, error: "Un director del protocolo no puede ser su sinodal" };
       }
+
+      await exigirEtapaAbierta(p.periodo, "asignacion_sinodales", undefined, client);
 
       // Se archiva la evaluación de quien sale (si la entregó), con la ronda vigente.
       if (salen.length > 0) {
