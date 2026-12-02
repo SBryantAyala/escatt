@@ -15,6 +15,7 @@ const DESCRIPCION_SECCION = {
   "mi-academia": "Docentes e información de tu academia",
   academias: "Academias y presidencias de la ESCOM",
   protocolo: "Registro y revisión de propuestas",
+  calendario: "Fechas oficiales de cada etapa del periodo",
   "trabajo-terminal": "Seguimiento de Trabajo Terminal I y II",
   presentaciones: "Calendario y jurados de presentación",
 };
@@ -24,6 +25,7 @@ const TONOS_ACCESO = {
   "mi-academia": "bg-[#0F766E] text-white",
   academias: "bg-[#6D28D9] text-white",
   protocolo: "bg-[#C2410C] text-white",
+  calendario: "bg-[#047857] text-white",
   "trabajo-terminal": "bg-[#BE185D] text-white",
   presentaciones: "bg-[#1D4ED8] text-white",
 };

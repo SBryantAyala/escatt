@@ -7,6 +7,7 @@ const TONOS_NAV = {
   inicio: "bg-sky-100 text-[#1878B6]",
   "mi-academia": "bg-teal-100 text-teal-700",
   protocolo: "bg-amber-100 text-amber-700",
+  calendario: "bg-emerald-100 text-emerald-700",
   "trabajo-terminal": "bg-pink-100 text-pink-700",
   presentaciones: "bg-cyan-100 text-cyan-700",
 };

@@ -136,6 +136,15 @@ export const SECCIONES = [
         roles: ["admin_sistema", "alumno", ...ACADEMICOS],
       },
       {
+        // HU-27: calendario oficial de actividades del periodo, visible para
+        // todos los roles (borradores solo para personal CATT).
+        clave: "calendario",
+        ruta: "/panel/calendario",
+        etiqueta: "Calendario",
+        icono: IconoCalendario,
+        roles: TODOS,
+      },
+      {
         clave: "sesiones",
         ruta: "/panel/sesiones",
         etiqueta: "Sesiones CATT",
