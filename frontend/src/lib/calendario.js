@@ -94,6 +94,194 @@ export function estadoEtapa(actividad, hoy = hoyCatt()) {
   return "en_curso";
 }
 
+export const FORMATO_PERIODO = /^[0-9]{2}([0-9]{2})?[-/][12]$/;
+export const ERROR_PERIODO =
+  "Periodo inválido: usa año de 2 o 4 dígitos y semestre 1 o 2, por ejemplo 2027-1 o 27-1.";
+
+export function esPeriodoValido(periodo) {
+  return FORMATO_PERIODO.test((periodo ?? "").trim());
+}
+
+export function sumarDiasFecha(ymd, dias) {
+  const partes = descomponerFecha(ymd);
+  if (!partes) return "";
+  const fecha = new Date(Date.UTC(partes.anio, partes.mes - 1, partes.dia + dias));
+  return fecha.toISOString().slice(0, 10);
+}
+
+// Revalida el orden cronológico de una lista de actividades ya validadas
+// individualmente (mismas reglas que backend/src/routes/calendario.js).
+function validarOrden(porEtapa) {
+  const errores = {};
+  let finAnterior = "";
+  let etiquetaAnterior = "";
+
+  for (const etapa of ETAPAS) {
+    const actividad = porEtapa.get(etapa);
+    if (!actividad) continue;
+
+    if (etapa === "platica") {
+      const propuestas = porEtapa.get("propuestas");
+      if (propuestas && actividad.inicio < propuestas.inicio) {
+        errores[etapa] = `No puede empezar antes que ${ETIQUETAS_ETAPA.propuestas} (${formatearDia(propuestas.inicio)}).`;
+      }
+    } else if (finAnterior && actividad.inicio < finAnterior) {
+      errores[etapa] = `No puede empezar antes de que termine ${etiquetaAnterior} (${formatearDia(finAnterior)}).`;
+    }
+
+    if (actividad.fin > finAnterior) {
+      finAnterior = actividad.fin;
+      etiquetaAnterior = ETIQUETAS_ETAPA[etapa];
+    }
+  }
+  return errores;
+}
+
+// Valida las filas de un borrador antes de enviarlo por PUT.
+// Las filas vacías se omiten; las parciales marcan error en la fila.
+export function validarBorrador(filasPorEtapa) {
+  const erroresPorEtapa = {};
+  const porEtapa = new Map();
+  const actividades = [];
+
+  for (const etapa of ETAPAS) {
+    const fila = filasPorEtapa?.[etapa] ?? {};
+    const inicio = (fila.inicio ?? "").trim();
+    const fin = (fila.fin ?? "").trim();
+    const nota = (fila.nota ?? "").trim();
+
+    if (!inicio && !fin) {
+      if (nota) {
+        erroresPorEtapa[etapa] = "Indica las fechas de inicio y fin para guardar una nota en esta etapa.";
+      }
+      continue;
+    }
+
+    if (!inicio || !fin) {
+      erroresPorEtapa[etapa] = "Indica tanto la fecha de inicio como la fecha de fin.";
+      continue;
+    }
+
+    if (!descomponerFecha(inicio) || !descomponerFecha(fin)) {
+      erroresPorEtapa[etapa] = "Usa fechas válidas con formato AAAA-MM-DD.";
+      continue;
+    }
+
+    if (fin < inicio) {
+      erroresPorEtapa[etapa] = "La fecha de fin debe ser igual o posterior al inicio.";
+      continue;
+    }
+
+    const actividad = { etapa, inicio, fin, nota: nota || null };
+    porEtapa.set(etapa, actividad);
+    actividades.push(actividad);
+  }
+
+  const erroresOrden = validarOrden(porEtapa);
+  for (const [etapa, mensaje] of Object.entries(erroresOrden)) {
+    if (!erroresPorEtapa[etapa]) erroresPorEtapa[etapa] = mensaje;
+  }
+
+  const tieneErroresFila = Object.keys(erroresPorEtapa).length > 0;
+  let errorGeneral = null;
+  if (!tieneErroresFila && actividades.length === 0) {
+    errorGeneral = "Captura al menos una etapa con inicio y fin para guardar el borrador.";
+  }
+
+  return {
+    valido: !tieneErroresFila && !errorGeneral,
+    actividades,
+    erroresPorEtapa,
+    errorGeneral,
+  };
+}
+
+// Comprueba en cliente los requisitos previos para publicar (9 etapas y
+// evaluacion_1 con al menos 7 días naturales de anticipación).
+export function validarPublicacion(actividades = [], hoy = hoyCatt()) {
+  const motivos = [];
+  const porEtapa = new Map(actividades.map((a) => [a.etapa, a]));
+
+  const faltantes = ETAPAS.filter((etapa) => !porEtapa.has(etapa));
+  if (faltantes.length > 0) {
+    const nombres = faltantes.map((etapa) => ETIQUETAS_ETAPA[etapa]).join(", ");
+    motivos.push(`Faltan etapas por capturar: ${nombres}.`);
+  }
+
+  const eval1 = porEtapa.get("evaluacion_1");
+  const inicioMinimo = sumarDiasFecha(hoy, 7);
+  if (eval1 && inicioMinimo && eval1.inicio < inicioMinimo) {
+    motivos.push(
+      `La primera evaluación debe iniciar al menos 7 días naturales después de hoy (a partir del ${formatearDia(inicioMinimo)}).`,
+    );
+  }
+
+  return { valido: motivos.length === 0, motivos };
+}
+
+// Valida la corrección inline de una etapa de un calendario ya publicado,
+// comprobando sus límites propios y el orden respecto a las etapas vecinas.
+export function validarCorreccionEtapa(
+  actividadesActuales = [],
+  etapaObjetivo,
+  { inicio = "", fin = "", nota = "" } = {},
+  hoy = hoyCatt(),
+) {
+  const ini = inicio.trim();
+  const fn = fin.trim();
+  const nt = nota.trim();
+
+  if (!ini || !fn) {
+    return { valido: false, error: "Indica tanto la fecha de inicio como la fecha de fin." };
+  }
+  if (!descomponerFecha(ini) || !descomponerFecha(fn)) {
+    return { valido: false, error: "Usa fechas válidas con formato AAAA-MM-DD." };
+  }
+  if (fn < ini) {
+    return { valido: false, error: "La fecha de fin debe ser igual o posterior al inicio." };
+  }
+  if (ini <= hoy) {
+    return { valido: false, error: "El nuevo inicio debe ser posterior a hoy." };
+  }
+
+  const porEtapa = new Map();
+  for (const item of actividadesActuales) {
+    porEtapa.set(
+      item.etapa,
+      item.etapa === etapaObjetivo
+        ? { etapa: etapaObjetivo, inicio: ini, fin: fn, nota: nt || null }
+        : item,
+    );
+  }
+  if (!porEtapa.has(etapaObjetivo)) {
+    porEtapa.set(etapaObjetivo, { etapa: etapaObjetivo, inicio: ini, fin: fn, nota: nt || null });
+  }
+
+  const erroresOrden = validarOrden(porEtapa);
+  if (erroresOrden[etapaObjetivo]) {
+    return { valido: false, error: erroresOrden[etapaObjetivo] };
+  }
+
+  const conflictoPosterior = ETAPAS.find(
+    (etapa) => etapa !== etapaObjetivo && Boolean(erroresOrden[etapa]),
+  );
+  if (conflictoPosterior) {
+    const posterior = porEtapa.get(conflictoPosterior);
+    if (etapaObjetivo === "propuestas" && conflictoPosterior === "platica") {
+      return {
+        valido: false,
+        error: `No puede empezar después de ${ETIQUETAS_ETAPA.platica} (${formatearDia(posterior.inicio)}).`,
+      };
+    }
+    return {
+      valido: false,
+      error: `Debe terminar a más tardar el ${formatearDia(posterior.inicio)}, cuando inicia ${ETIQUETAS_ETAPA[conflictoPosterior]}.`,
+    };
+  }
+
+  return { valido: true, error: null, payload: { inicio: ini, fin: fn, nota: nt || null } };
+}
+
 // Rango legible en español:
 // - mismo día: "2 dic 2026"
 // - mismo mes y año: "2 al 9 dic 2026"
