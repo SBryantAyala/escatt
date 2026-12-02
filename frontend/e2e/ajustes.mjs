@@ -310,6 +310,29 @@ for (const [correo, pass, url, titulo] of [
   await m.ctx.close();
 }
 
+// Barra inferior móvil del alumno (390 px): un solo nav visible con etiquetas y sin desborde.
+{
+  const m = await abrir(browser, "diego.torres@alumno.ipn.mx", "AlumnoDemo1", 390);
+  await m.page.goto(`${BASE}/panel/inicio`);
+  await m.page.getByRole("heading", { name: /Hola,/ }).waitFor();
+  const nav = m.page.getByRole("navigation", { name: "Navegación" });
+  check((await nav.count()) === 1, "a 390 px hay una sola barra de navegación en el árbol accesible");
+  const inicioVisible = await nav.getByRole("link", { name: "Inicio" }).evaluate((el) => {
+    const r = el.querySelector("span:last-child")?.getBoundingClientRect();
+    return Boolean(r && r.width > 10 && r.height > 8);
+  });
+  const protocoloVisible = await nav.getByRole("link", { name: "Protocolo" }).evaluate((el) => {
+    const r = el.querySelector("span:last-child")?.getBoundingClientRect();
+    return Boolean(r && r.width > 10 && r.height > 8);
+  });
+  check(inicioVisible && protocoloVisible, "a 390 px la barra inferior muestra las etiquetas de las secciones del alumno");
+  check(await sinDesborde(m.page), "sin scroll horizontal a 390 px en /panel/inicio (alumno)");
+  await nav.getByRole("link", { name: "Protocolo" }).click();
+  await m.page.getByRole("heading", { name: "Mi protocolo" }).waitFor();
+  check(await sinDesborde(m.page), "sin scroll horizontal a 390 px en /panel/protocolo (alumno)");
+  await m.ctx.close();
+}
+
 await browser.close();
 console.log(`\n${ok} correctas, ${fail} fallas`);
 process.exit(fail ? 1 : 0);
