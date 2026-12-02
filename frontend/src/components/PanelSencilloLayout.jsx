@@ -181,7 +181,7 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
         className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/90 bg-white/95 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        <div className="mx-auto flex max-w-lg items-stretch gap-1 px-1.5 py-1.5">
+        <div className="mx-auto flex max-w-lg items-stretch gap-0.5 px-1 py-1.5">
           {items.map((item) => {
             const Icono = item.icono;
             return (
@@ -189,7 +189,7 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
                 key={item.clave}
                 to={item.ruta}
                 className={({ isActive }) =>
-                  `flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center outline-none transition ${claseFoco} ${
+                  `flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-center outline-none transition ${claseFoco} ${
                     isActive ? "bg-sky-50 text-[#1878B6]" : "text-slate-600 hover:bg-slate-100/80"
                   }`
                 }
@@ -204,7 +204,7 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
                       <Icono className="h-3.5 w-3.5" />
                     </span>
                     <span
-                      className={`line-clamp-2 block w-full break-words text-xs leading-tight ${
+                      className={`line-clamp-2 w-full break-words text-xs leading-tight ${
                         isActive ? "font-bold text-[#1878B6]" : "font-medium text-slate-600"
                       }`}
                     >
