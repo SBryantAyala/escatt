@@ -3,6 +3,14 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {
+  ETAPAS,
+  ETIQUETAS_ETAPA,
+  estadoEtapa,
+  formatearDia,
+  formatearRango,
+  hoyCatt,
+} from "../src/lib/calendario.js";
 const require = createRequire(`${process.cwd()}/`);
 const { chromium } = require("playwright");
 
@@ -331,6 +339,133 @@ for (const [correo, pass, url, titulo] of [
   await m.page.getByRole("heading", { name: "Mi protocolo" }).waitFor();
   check(await sinDesborde(m.page), "sin scroll horizontal a 390 px en /panel/protocolo (alumno)");
   await m.ctx.close();
+}
+
+console.log("G. HU-27 calendario (utilidades y consulta)");
+// Pruebas unitarias de lib/calendario.js
+check(
+  ETAPAS.length === 9 && ETAPAS.every((e) => Boolean(ETIQUETAS_ETAPA[e])),
+  "lib/calendario define las 9 etapas con etiqueta en español",
+);
+check(
+  formatearDia("2026-12-02") === "2 dic 2026" && formatearDia("2026-01-01") === "1 ene 2026",
+  "formatearDia muestra el día exacto sin desfase por zona horaria",
+);
+check(
+  /^\d{4}-\d{2}-\d{2}$/.test(hoyCatt()) &&
+    hoyCatt(new Date("2026-12-03T02:30:00Z")) === "2026-12-02",
+  "hoyCatt devuelve YYYY-MM-DD en zona America/Mexico_City",
+);
+check(
+  estadoEtapa({ inicio: "2026-12-02", fin: "2026-12-09" }, "2026-12-01") === "proxima" &&
+    estadoEtapa({ inicio: "2026-12-02", fin: "2026-12-09" }, "2026-12-02") === "en_curso" &&
+    estadoEtapa({ inicio: "2026-12-02", fin: "2026-12-09" }, "2026-12-09") === "en_curso" &&
+    estadoEtapa({ inicio: "2026-12-02", fin: "2026-12-09" }, "2026-12-10") === "cerrada",
+  "estadoEtapa respeta los límites inicio y fin",
+);
+check(
+  formatearRango("2026-12-02", "2026-12-02") === "2 dic 2026" &&
+    formatearRango("2026-12-02", "2026-12-09") === "2 al 9 dic 2026" &&
+    formatearRango("2026-11-28", "2026-12-09") === "28 nov al 9 dic 2026" &&
+    formatearRango("2026-12-28", "2027-01-05") === "28 dic 2026 al 5 ene 2027",
+  "formatearRango cubre mismo día, mismo mes, cambio de mes y cambio de año",
+);
+
+// Helper para generar fechas YYYY-MM-DD relativas a hoyCatt()
+function sumarDias(ymd, dias) {
+  const [a, m, d] = ymd.split("-").map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d + dias));
+  return f.toISOString().slice(0, 10);
+}
+const hoyIso = hoyCatt();
+const filasCalendario = [
+  ["propuestas", -20, -10, "Acércate a los docentes de tu interés."],
+  ["platica", -8, -8, "Auditorio de ESCOM, 11:00 h."],
+  ["registro", -1, 3, "Sube tu protocolo en formato PDF."],
+  ["asignacion_sinodales", 4, 8, null],
+  ["evaluacion_1", 9, 18, null],
+  ["dictamenes_1", 19, 20, null],
+  ["registro_reestructurados", 21, 25, null],
+  ["evaluacion_2", 26, 33, null],
+  ["dictamenes_2", 34, 36, null],
+];
+const periodoCal =
+  sql(
+    "SELECT periodo FROM (SELECT periodo FROM elegibilidad UNION SELECT periodo FROM protocolos) p WHERE periodo ~ '^[0-9]{2}([0-9]{2})?[-/][12]$' ORDER BY replace(CASE WHEN length(periodo)=4 THEN '20'||periodo ELSE periodo END,'/','-') DESC LIMIT 1",
+  ) || "2026-2";
+try {
+  sql(`DELETE FROM calendario_actividades WHERE periodo='${periodoCal}'; DELETE FROM calendario_periodo WHERE periodo='${periodoCal}';`);
+  sql(`INSERT INTO calendario_periodo (periodo, publicado_en, publicado_por) VALUES ('${periodoCal}', NULL, NULL)`);
+  for (const [etapa, dIni, dFin, nota] of filasCalendario) {
+    const notaSql = nota ? `'${nota.replace(/'/g, "''")}'` : "NULL";
+    sql(
+      `INSERT INTO calendario_actividades (periodo, etapa, inicio, fin, nota) VALUES ('${periodoCal}', '${etapa}', '${sumarDias(hoyIso, dIni)}', '${sumarDias(hoyIso, dFin)}', ${notaSql})`,
+    );
+  }
+
+  // Borrador: alumno ve estado vacío; ejecutivo ve etiqueta de borrador y las 9 etapas.
+  ({ ctx, page } = await abrir(browser, "diego.torres@alumno.ipn.mx", "AlumnoDemo1"));
+  await page.goto(`${BASE}/panel/calendario`);
+  await page.getByRole("heading", { name: "Calendario de actividades" }).waitFor();
+  await page.getByText("La CATT todavía no publica el calendario de actividades de este periodo.").waitFor();
+  check(
+    (await page.getByText("Registro de protocolos").count()) === 0,
+    "borrador: el alumno ve el estado vacío y no las etapas",
+  );
+  await ctx.close();
+
+  ({ ctx, page } = await abrir(browser, "karla.islas@ipn.mx", "PersonalDemo1"));
+  await page.goto(`${BASE}/panel/calendario`);
+  await page.getByRole("heading", { name: "Calendario de actividades" }).waitFor();
+  await page.getByText("Borrador, aún no visible para los alumnos y docentes").waitFor();
+  check(
+    (await page.locator("ol > li").count()) === 9,
+    "borrador: el Secretario Ejecutivo ve la etiqueta de borrador y las 9 etapas",
+  );
+  await ctx.close();
+
+  // Publicado: el alumno ve las 9 etapas en español y la etapa en curso resaltada.
+  sql(`UPDATE calendario_periodo SET publicado_en = now() WHERE periodo='${periodoCal}'`);
+  ({ ctx, page } = await abrir(browser, "diego.torres@alumno.ipn.mx", "AlumnoDemo1"));
+  await page.goto(`${BASE}/panel/calendario`);
+  await page.getByRole("heading", { name: "Calendario de actividades" }).waitFor();
+  await page.getByText("Registro de protocolos").first().waitFor();
+  const textoCalendario = await page.locator("main").innerText();
+  check(
+    (await page.locator("ol > li").count()) === 9 &&
+      textoCalendario.includes(`Periodo ${periodoCal}`) &&
+      textoCalendario.includes("Propuestas de protocolo") &&
+      textoCalendario.includes("Primera evaluación") &&
+      textoCalendario.includes("Dictámenes de la segunda evaluación") &&
+      !textoCalendario.includes("evaluacion_1"),
+    "publicado: el alumno ve las 9 etapas con etiquetas en español sin claves internas",
+  );
+  check(
+    (await page.getByText("En curso", { exact: true }).count()) >= 1 &&
+      textoCalendario.includes("Ahora: Registro de protocolos"),
+    "publicado: marca la etapa en curso y muestra el resumen superior",
+  );
+  // También respeta ?periodo= en la URL.
+  await page.goto(`${BASE}/panel/calendario?periodo=2000-1`);
+  await page.getByText("La CATT todavía no publica el calendario de actividades de este periodo.").waitFor();
+  check(true, "respeta el parámetro ?periodo= en la URL");
+  await ctx.close();
+
+  // Móvil 360 px con presidente (5 secciones en barra inferior): sin desborde horizontal.
+  {
+    const m = await abrir(browser, "sandra.diaz@ipn.mx", "DocenteDemo1", 360);
+    await m.page.goto(`${BASE}/panel/calendario`);
+    await m.page.getByRole("heading", { name: "Calendario de actividades" }).waitFor();
+    await m.page.getByText("Registro de protocolos").first().waitFor();
+    const navLinks = await m.page.getByRole("navigation", { name: "Navegación" }).getByRole("link").count();
+    check(
+      navLinks === 5 && (await sinDesborde(m.page)),
+      "móvil 360 px (presidente con 5 secciones): calendario y barra inferior sin desborde horizontal",
+    );
+    await m.ctx.close();
+  }
+} finally {
+  sql(`DELETE FROM calendario_actividades WHERE periodo='${periodoCal}'; DELETE FROM calendario_periodo WHERE periodo='${periodoCal}';`);
 }
 
 await browser.close();
