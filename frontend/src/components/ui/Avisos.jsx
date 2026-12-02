@@ -39,7 +39,7 @@ export function AvisoProvider({ children }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed inset-x-4 bottom-4 z-[100] flex flex-col gap-2 sm:inset-x-auto sm:right-4 sm:w-full sm:max-w-sm"
+        className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[100] flex flex-col gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-full sm:max-w-sm"
       >
         {avisos.map((a) => (
           <div
@@ -59,7 +59,7 @@ export function AvisoProvider({ children }) {
                   a.deshacer();
                   cerrar(a.id);
                 }}
-                className="flex min-h-11 shrink-0 items-center px-1 font-semibold underline underline-offset-2 hover:no-underline"
+                className="flex min-h-11 shrink-0 items-center rounded-lg px-1 font-semibold underline underline-offset-2 hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
               >
                 Deshacer
               </button>
@@ -68,7 +68,7 @@ export function AvisoProvider({ children }) {
               type="button"
               onClick={() => cerrar(a.id)}
               aria-label="Cerrar aviso"
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-base leading-none opacity-60 hover:opacity-100"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-base leading-none opacity-70 hover:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
             >
               ×
             </button>
