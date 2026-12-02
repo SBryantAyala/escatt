@@ -97,7 +97,14 @@ export default function FormularioBorrador({
     const resultado = validarBorrador(filas);
     setErroresPorEtapa(resultado.erroresPorEtapa);
     if (!resultado.valido) {
-      setErrorGeneral(resultado.errorGeneral);
+      const primeraConError = ETAPAS.find((etapa) => Boolean(resultado.erroresPorEtapa[etapa]));
+      if (primeraConError) {
+        document.getElementById(`borrador-${primeraConError}-inicio`)?.focus();
+      }
+      setErrorGeneral(
+        resultado.errorGeneral ||
+          "Revisa los errores marcados en las etapas antes de guardar el borrador.",
+      );
       return;
     }
 
