@@ -134,6 +134,7 @@ function VistaPersonal({ actor, esDirector }) {
             id="protocolos-panel-academia"
             aria-labelledby="protocolos-tab-academia"
             hidden={activa !== "academia"}
+            className="pt-6"
           >
             <VistaSinodalesPresidente actor={actor} encabezado={false} onContar={reportar.academia} />
           </div>
@@ -146,6 +147,7 @@ function VistaPersonal({ actor, esDirector }) {
               id="protocolos-panel-evaluar"
               aria-labelledby="protocolos-tab-evaluar"
               hidden={activa !== "evaluar"}
+              className="pt-6"
             >
               <VistaSinodal encabezado={false} activo={activa === "evaluar"} onContar={reportar.evaluar} />
             </div>
@@ -154,6 +156,7 @@ function VistaPersonal({ actor, esDirector }) {
               id="protocolos-panel-dirijo"
               aria-labelledby="protocolos-tab-dirijo"
               hidden={activa !== "dirijo"}
+              className="pt-6"
             >
               <VistaDirector encabezado={false} activo={activa === "dirijo"} onContar={reportar.dirijo} />
             </div>

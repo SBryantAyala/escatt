@@ -114,7 +114,7 @@ export default function VistaDirector({ encabezado = true, activo = true, onCarg
       )}
 
       {errorCarga && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className={`${encabezado ? "mt-4" : "mb-4"} rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700`}>
           <p role="alert">No se pudieron cargar tus protocolos. {errorCarga}</p>
           <button type="button" onClick={cargar} className={`mt-3 bg-white ${claseBotonSecundario}`}>
             Reintentar
@@ -123,7 +123,7 @@ export default function VistaDirector({ encabezado = true, activo = true, onCarg
       )}
 
       {!ordenados && !errorCarga && (
-        <div className="mt-6 space-y-2">
+        <div className={`${encabezado ? "mt-6 " : ""}space-y-2`}>
           {Array.from({ length: 3 }).map((_, i) => (
             <Esqueleto key={i} className="h-24 w-full" />
           ))}
@@ -131,14 +131,14 @@ export default function VistaDirector({ encabezado = true, activo = true, onCarg
       )}
 
       {ordenados && ordenados.length === 0 && (
-        <p className="mt-6 text-sm text-slate-600">
+        <p className={`${encabezado ? "mt-6 " : ""}text-sm text-slate-600`}>
           Todavía no diriges ningún protocolo. Cuando un alumno te registre como su director, aparecerá aquí con su
           estado y, al tener dictamen, las observaciones de los sinodales.
         </p>
       )}
 
       {mostrarFiltros && (
-        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filtrar protocolos por estado">
+        <div className={`${encabezado ? "mt-6 " : ""}flex flex-wrap gap-2`} role="group" aria-label="Filtrar protocolos por estado">
           {filtrosDisponibles.map((f) => (
             <button
               key={f.id}
@@ -156,7 +156,7 @@ export default function VistaDirector({ encabezado = true, activo = true, onCarg
       )}
 
       {visibles && visibles.length > 0 && (
-        <ul className="mt-6 space-y-3">
+        <ul className={`${encabezado || mostrarFiltros ? "mt-6 " : ""}space-y-3`}>
           {visibles.map((p) => {
             const estado = estadoDe(p.estado);
             const directoresTexto = formatearDirectores(p.directores, usuario?.id);
