@@ -110,14 +110,19 @@ const SQL_DIRECTORES = `(SELECT json_agg(
             CASE WHEN d.externo_id IS NULL
               THEN json_build_object(
                      'id', d.docente_id, 'externo_id', NULL::int, 'externo', false,
-                     'nombre', concat_ws(' ', du.nombre, du.apellido_paterno, du.apellido_materno))
+                     'nombre', concat_ws(' ', du.nombre, du.apellido_paterno, du.apellido_materno),
+                     'academia', CASE WHEN da.id IS NOT NULL
+                       THEN json_build_object('id', da.id, 'nombre', da.nombre)
+                     END)
               ELSE json_build_object(
                      'id', NULL::int, 'externo_id', e.id, 'externo', true,
-                     'nombre', e.nombre, 'institucion', e.institucion)
+                     'nombre', e.nombre, 'institucion', e.institucion, 'academia', NULL)
             END
             ORDER BY d.externo_id IS NOT NULL, COALESCE(du.apellido_paterno, e.nombre), COALESCE(du.nombre, e.nombre))
      FROM protocolo_directores d
      LEFT JOIN usuarios du ON du.id = d.docente_id
+     LEFT JOIN docentes dd ON dd.usuario_id = d.docente_id
+     LEFT JOIN academias da ON da.id = dd.academia_id
      LEFT JOIN directores_externos e ON e.id = d.externo_id
     WHERE d.protocolo_id = p.id)`;
 
