@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { hoyCatt } from "../src/lib/calendario.js";
 
-// Usa la base aislada escatt_pruebas_b1, recién recreada y sembrada (ver docs/pruebas.md).
+// Define PGDATABASE con el nombre de una base recién recreada y sembrada
+// (ver docs/pruebas.md). El nombre debe contener "pruebas".
 // Normal: levanta la API con PORT=3100 y el modo estricto apagado.
 // Estricto: reinicia la API con CALENDARIO_ESTRICTO=true y ejecuta esta suite con
 // CALENDARIO_ESTRICTO=true también en su entorno para exigir que se pruebe el 409.
-const database = "escatt_pruebas_b1";
-assert.equal(process.env.PGDATABASE, database);
+const database = process.env.PGDATABASE;
+assert.ok(database && /pruebas/.test(database), 'Define PGDATABASE con el nombre de una base que contenga "pruebas".');
 const base = process.env.API_URL || "http://localhost:3100/api";
 const expectStrict = process.env.CALENDARIO_ESTRICTO === "true";
 const pool = new pg.Pool({ database });
