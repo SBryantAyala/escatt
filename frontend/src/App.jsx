@@ -17,6 +17,7 @@ import { SesionProvider, useSesion } from "./context/SesionContext";
 import AcademiasPage from "./pages/Academias";
 import AcademiaFicha from "./pages/Academias/Ficha";
 import BitacoraPage from "./pages/Bitacora";
+import CalendarioPage from "./pages/Calendario";
 import CambioObligatorioPage from "./pages/CambiarPassword";
 import PanelInicio from "./pages/Panel/Inicio";
 import PanelLayout from "./pages/Panel";
@@ -1338,6 +1339,14 @@ function AppRoutes() {
           element={
             <RequiereRol clave="protocolo">
               <ProtocoloRoute />
+            </RequiereRol>
+          }
+        />
+        <Route
+          path="calendario"
+          element={
+            <RequiereRol clave="calendario">
+              <CalendarioPage />
             </RequiereRol>
           }
         />

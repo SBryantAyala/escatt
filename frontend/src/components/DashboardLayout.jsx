@@ -10,6 +10,7 @@ const TONOS_NAVEGACION = {
   "mi-academia": "bg-teal-300/10 text-teal-200",
   academias: "bg-violet-300/10 text-violet-200",
   protocolo: "bg-amber-300/10 text-amber-200",
+  calendario: "bg-emerald-300/10 text-emerald-200",
   "trabajo-terminal": "bg-pink-300/10 text-pink-200",
   presentaciones: "bg-cyan-300/10 text-cyan-200",
 };
