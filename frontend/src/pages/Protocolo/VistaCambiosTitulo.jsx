@@ -326,9 +326,10 @@ export default function VistaCambiosTitulo({ actor, onContar }) {
           >
             {f.etiqueta}
             {conteos && (
-              <span className={filtro === f.id ? "ml-1 text-white/85" : "ml-1 text-slate-600"}>
-                ({conteos[f.id]})
-              </span>
+              <>
+                {" "}
+                <span className={filtro === f.id ? "text-white/85" : "text-slate-600"}>({conteos[f.id]})</span>
+              </>
             )}
           </button>
         ))}

@@ -234,10 +234,53 @@ await ctx.close();
 
 ({ ctx, page } = await abrir(browser, "karla.islas@ipn.mx", "PersonalDemo1"));
 await page.goto(`${BASE}/panel/protocolo`);
-await page.getByRole("button", { name: "Pendientes" }).click();
+await page.getByRole("button", { name: /^Pendientes/ }).click();
 await page.getByText("Otra escuela", { exact: true }).waitFor();
 check(await page.getByRole("button", { name: "Ver carta de participación" }).count() === 1, "la CATT ve 'Ver carta de participación'");
 check(await page.getByText("Marisol").first().count() === 1 && await page.getByText(/UAM Azcapotzalco/).count() >= 1, "con su escuela y sin boleta");
+
+// Buscador por nombre (insensible a mayúsculas y acentos) en Elegibilidad
+await page.getByRole("button", { name: /^Todos/ }).click();
+await page.getByLabel("Buscar por nombre o boleta").fill("león");
+await page.getByText("Marisol Quiroz León").waitFor();
+check(await page.getByText("Diego Emiliano Torres Villanueva").count() === 0, "el buscador filtra por nombre");
+await page.getByLabel("Buscar por nombre o boleta").fill("sin-coincidencias-xyz");
+await page.getByText(/No se encontraron solicitudes que coincidan/).waitFor();
+check(true, "el buscador muestra mensaje de vacío distinto sin resultados");
+await page.getByLabel("Buscar por nombre o boleta").fill("");
+
+// Confirmación antes de marcar Elegible (cancelar no cambia nada; confirmar sí)
+await page.getByRole("button", { name: /^Pendientes/ }).click();
+await page.getByRole("button", { name: "Elegible", exact: true }).click();
+await page.getByRole("dialog").getByText(/Marisol Quiroz León/).waitFor();
+await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+check(
+  sql("SELECT e.estado FROM elegibilidad e JOIN usuarios u ON u.id=e.alumno_id WHERE u.correo='marisol.quiroz@uam.mx'") === "pendiente",
+  "cancelar confirmación de Elegible no cambia el estado",
+);
+await page.getByRole("button", { name: "Elegible", exact: true }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Marcar elegible" }).click();
+await page.getByText("Alumno marcado como elegible.").waitFor();
+check(
+  sql("SELECT e.estado FROM elegibilidad e JOIN usuarios u ON u.id=e.alumno_id WHERE u.correo='marisol.quiroz@uam.mx'") === "elegible",
+  "confirmar Elegible sí marca al alumno como elegible",
+);
+
+// Contadores en filtros de Cambios de director y Cambios de título
+await page.getByRole("tab", { name: /^Cambios de director/ }).click();
+await page.getByRole("heading", { name: "Cambios de director" }).waitFor();
+check(
+  await page.getByRole("group", { name: "Filtrar solicitudes de cambio de director" }).getByRole("button", { name: /Pendientes \(\d+\)/ }).count() === 1 &&
+    await page.getByRole("group", { name: "Filtrar solicitudes de cambio de director" }).getByRole("button", { name: /Todas \(\d+\)/ }).count() === 1,
+  "Cambios de director muestra filtros con contador",
+);
+await page.getByRole("tab", { name: /^Cambios de título/ }).click();
+await page.getByRole("heading", { name: "Cambios de título" }).waitFor();
+check(
+  await page.getByRole("group", { name: "Filtrar solicitudes de cambio de título" }).getByRole("button", { name: /Pendientes \(\d+\)/ }).count() === 1 &&
+    await page.getByRole("group", { name: "Filtrar solicitudes de cambio de título" }).getByRole("button", { name: /Todas \(\d+\)/ }).count() === 1,
+  "Cambios de título muestra filtros con contador",
+);
 await ctx.close();
 
 ({ ctx, page } = await abrir(browser, "diego.torres@alumno.ipn.mx", "AlumnoDemo1"));
