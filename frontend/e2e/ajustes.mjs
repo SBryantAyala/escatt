@@ -6,10 +6,14 @@ import path from "node:path";
 import {
   ETAPAS,
   ETIQUETAS_ETAPA,
+  esPeriodoValido,
   estadoEtapa,
   formatearDia,
   formatearRango,
   hoyCatt,
+  validarBorrador,
+  validarCorreccionEtapa,
+  validarPublicacion,
 } from "../src/lib/calendario.js";
 const require = createRequire(`${process.cwd()}/`);
 const { chromium } = require("playwright");
@@ -466,6 +470,200 @@ try {
   }
 } finally {
   sql(`DELETE FROM calendario_actividades WHERE periodo='${periodoCal}'; DELETE FROM calendario_periodo WHERE periodo='${periodoCal}';`);
+}
+
+console.log("H. HU-27 B calendario (edición, publicación y corrección)");
+check(
+  esPeriodoValido("2098-1") && esPeriodoValido("98/2") && !esPeriodoValido("2098-3"),
+  "esPeriodoValido aplica el formato oficial de periodo",
+);
+{
+  const resBorrador = validarBorrador({
+    propuestas: { inicio: "2098-01-10", fin: "2098-01-05", nota: "" },
+    platica: { inicio: "2098-01-08", fin: "", nota: "" },
+  });
+  check(
+    !resBorrador.valido &&
+      Boolean(resBorrador.erroresPorEtapa.propuestas) &&
+      Boolean(resBorrador.erroresPorEtapa.platica),
+    "validarBorrador marca error por fila en fin < inicio y en filas parciales",
+  );
+  const resPub = validarPublicacion(
+    [{ etapa: "evaluacion_1", inicio: "2026-12-06", fin: "2026-12-10" }],
+    "2026-12-02",
+  );
+  check(
+    !resPub.valido && resPub.motivos.length === 2,
+    "validarPublicacion detecta etapas faltantes y evaluacion_1 con menos de 7 días",
+  );
+  const resCorr = validarCorreccionEtapa(
+    [
+      { etapa: "registro", inicio: "2027-01-10", fin: "2027-01-15" },
+      { etapa: "asignacion_sinodales", inicio: "2027-01-16", fin: "2027-01-20" },
+    ],
+    "registro",
+    { inicio: "2027-01-11", fin: "2027-01-18" },
+    "2027-01-01",
+  );
+  check(
+    !resCorr.valido && resCorr.error.includes("Asignación de sinodales"),
+    "validarCorreccionEtapa verifica el orden contra las etapas vecinas",
+  );
+}
+
+const periodoB = "2098-1";
+const etapasBorradorCorto = [
+  ["propuestas", -10, -5, "Revisión con docentes"],
+  ["platica", -4, -4, "Auditorio ESCOM"],
+  ["registro", -1, 2, ""],
+  ["asignacion_sinodales", 3, 4, ""],
+  ["evaluacion_1", 5, 10, ""],
+  ["dictamenes_1", 11, 12, ""],
+  ["registro_reestructurados", 13, 16, ""],
+  ["evaluacion_2", 17, 22, ""],
+  ["dictamenes_2", 23, 25, ""],
+];
+const etapasPublicables = [
+  ["asignacion_sinodales", 3, 7],
+  ["evaluacion_1", 8, 14],
+  ["dictamenes_1", 15, 16],
+  ["registro_reestructurados", 17, 20],
+  ["evaluacion_2", 21, 26],
+  ["dictamenes_2", 27, 30],
+];
+
+try {
+  sql(`DELETE FROM bitacora WHERE accion IN ('publicar_calendario','corregir_calendario') AND detalle->>'periodo'='${periodoB}'; DELETE FROM calendario_actividades WHERE periodo='${periodoB}'; DELETE FROM calendario_periodo WHERE periodo='${periodoB}';`);
+
+  // (a) Periodo sin calendario muestra "Crear calendario"
+  ({ ctx, page } = await abrir(browser, "karla.islas@ipn.mx", "PersonalDemo1"));
+  await page.goto(`${BASE}/panel/calendario`);
+  await page.getByLabel("Periodo").fill("2098");
+  await page.getByRole("button", { name: "Ver periodo" }).click();
+  await page.getByRole("alert").filter({ hasText: /Periodo inválido/ }).waitFor();
+  check(true, "selector de periodo valida el formato inline");
+
+  await page.getByLabel("Periodo").fill(periodoB);
+  await page.getByRole("button", { name: "Ver periodo" }).click();
+  await page.getByText(`Aún no hay calendario para el periodo ${periodoB}.`).waitFor();
+  check(
+    (await page.getByRole("button", { name: "Crear calendario" }).count()) === 1,
+    "(a) un periodo sin calendario muestra 'Crear calendario' al ejecutivo",
+  );
+
+  // (b) Crear borrador con fechas inválidas muestra error inline y no guarda
+  await page.getByRole("button", { name: "Crear calendario" }).click();
+  await page.locator("#borrador-propuestas-inicio").fill(sumarDias(hoyIso, -5));
+  await page.locator("#borrador-propuestas-fin").fill(sumarDias(hoyIso, -10));
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await page.getByRole("alert").filter({ hasText: /igual o posterior al inicio/ }).waitFor();
+  check(
+    sql(`SELECT count(*) FROM calendario_periodo WHERE periodo='${periodoB}'`) === "0",
+    "(b) borrador con fechas inválidas muestra error inline y no guarda",
+  );
+
+  // (c) Guardar un borrador válido y verlo
+  for (const [etapa, dIni, dFin, nota] of etapasBorradorCorto) {
+    await page.locator(`#borrador-${etapa}-inicio`).fill(sumarDias(hoyIso, dIni));
+    await page.locator(`#borrador-${etapa}-fin`).fill(sumarDias(hoyIso, dFin));
+    if (nota) await page.locator(`#borrador-${etapa}-nota`).fill(nota);
+  }
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await page.getByText("Borrador, aún no visible para los alumnos y docentes").waitFor();
+  check(
+    (await page.locator("ol > li").count()) === 9 &&
+      sql(`SELECT count(*) FROM calendario_actividades WHERE periodo='${periodoB}'`) === "9",
+    "(c) guarda un borrador válido con las 9 etapas y lo muestra",
+  );
+
+  // (d) Publicar con evaluacion_1 a menos de 7 días muestra el motivo y no publica
+  await page.getByRole("button", { name: "Publicar calendario" }).click();
+  await page.getByRole("alert").filter({ hasText: /al menos 7 días naturales/ }).waitFor();
+  check(
+    (await page.getByRole("dialog").count()) === 0 &&
+      sql(`SELECT coalesce(publicado_en::text, '') FROM calendario_periodo WHERE periodo='${periodoB}'`) === "",
+    "(d) publicar con evaluacion_1 a menos de 7 días muestra el motivo inline y no publica",
+  );
+
+  // (e) Editar para cumplir los 7 días, publicar con confirmación y verificar en alumno
+  await page.getByRole("button", { name: "Editar borrador" }).click();
+  for (const [etapa, dIni, dFin] of etapasPublicables) {
+    await page.locator(`#borrador-${etapa}-inicio`).fill(sumarDias(hoyIso, dIni));
+    await page.locator(`#borrador-${etapa}-fin`).fill(sumarDias(hoyIso, dFin));
+  }
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await page.getByText("Borrador, aún no visible para los alumnos y docentes").waitFor();
+
+  await page.getByRole("button", { name: "Publicar calendario" }).click();
+  await page
+    .getByRole("dialog")
+    .getByText(/Al publicar, alumnos, docentes y presidentes verán estas fechas/)
+    .waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Publicar" }).click();
+  await page.getByText(/^Publicado el /).waitFor();
+  check(
+    (await page.getByText("Borrador, aún no visible para los alumnos y docentes").count()) === 0 &&
+      sql(`SELECT publicado_en IS NOT NULL FROM calendario_periodo WHERE periodo='${periodoB}'`) === "t",
+    "(e) publica con diálogo de confirmación y cambia a 'Publicado el ...'",
+  );
+
+  // (g) Etapa ya iniciada no ofrece "Corregir fechas" y muestra nota
+  const tarjetaRegistro = page.locator("ol > li").filter({ hasText: "Registro de protocolos" }).first();
+  check(
+    (await tarjetaRegistro.getByRole("button", { name: "Corregir fechas" }).count()) === 0 &&
+      (await tarjetaRegistro.getByText("Ya inició, no se puede corregir").count()) === 1,
+    "(g) una etapa ya iniciada no ofrece 'Corregir fechas' y avisa que no se puede corregir",
+  );
+
+  // (f) Corregir una etapa futura y ver la fecha nueva
+  const tarjetaFinal = page
+    .locator("ol > li")
+    .filter({ hasText: "Dictámenes de la segunda evaluación" });
+  await tarjetaFinal.getByRole("button", { name: "Corregir fechas" }).click();
+  const nuevoFin = sumarDias(hoyIso, 32);
+  await page.locator("#corregir-dictamenes_2-fin").fill(nuevoFin);
+  await page.locator("#corregir-dictamenes_2-nota").fill("Publicación en el portal CATT.");
+  await tarjetaFinal.getByRole("button", { name: "Guardar corrección" }).click();
+  await page
+    .getByRole("dialog")
+    .getByText("Esta corrección cambia las fechas que ya ven alumnos y docentes.")
+    .waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar corrección" }).click();
+  await tarjetaFinal.getByText("Publicación en el portal CATT.").waitFor();
+  check(
+    sql(`SELECT to_char(fin,'YYYY-MM-DD') FROM calendario_actividades WHERE periodo='${periodoB}' AND etapa='dictamenes_2'`) === nuevoFin &&
+      (await tarjetaFinal.getByText(formatearDia(nuevoFin).replace(/^\d+\s/, "")).count()) >= 1,
+    "(f) corrige una etapa futura con confirmación y muestra la fecha y nota nuevas",
+  );
+  await ctx.close();
+
+  // (e) + (h) Alumno ve el calendario publicado y sin botones de edición
+  ({ ctx, page } = await abrir(browser, "diego.torres@alumno.ipn.mx", "AlumnoDemo1"));
+  await page.goto(`${BASE}/panel/calendario?periodo=${periodoB}`);
+  await page.getByText(`Periodo ${periodoB}`).waitFor();
+  await page.getByText("Publicación en el portal CATT.").waitFor();
+  check(
+    (await page.locator("ol > li").count()) === 9 &&
+      (await page.getByRole("button", { name: /Crear calendario|Editar borrador|Publicar calendario|Corregir fechas|Ver periodo/i }).count()) === 0 &&
+      (await page.getByText("Ya inició, no se puede corregir").count()) === 0,
+    "(e/h) el alumno ve el calendario publicado sin controles de edición",
+  );
+  await ctx.close();
+
+  // (h) Auxiliar CATT tampoco ve controles de edición
+  ({ ctx, page } = await abrir(browser, "martin.rangel@ipn.mx", "PersonalDemo1"));
+  await page.goto(`${BASE}/panel/calendario?periodo=${periodoB}`);
+  await page.getByText(`Periodo ${periodoB}`).waitFor();
+  await page.getByText("Publicación en el portal CATT.").waitFor();
+  check(
+    (await page.locator("ol > li").count()) === 9 &&
+      (await page.getByRole("button", { name: /Crear calendario|Editar borrador|Publicar calendario|Corregir fechas|Ver periodo/i }).count()) === 0 &&
+      (await page.getByText("Ya inició, no se puede corregir").count()) === 0,
+    "(h) catt_auxiliar ve el calendario en solo lectura sin botones de edición",
+  );
+  await ctx.close();
+} finally {
+  sql(`DELETE FROM bitacora WHERE accion IN ('publicar_calendario','corregir_calendario') AND detalle->>'periodo'='${periodoB}'; DELETE FROM calendario_actividades WHERE periodo='${periodoB}'; DELETE FROM calendario_periodo WHERE periodo='${periodoB}';`);
 }
 
 await browser.close();
