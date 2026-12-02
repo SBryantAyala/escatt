@@ -11,17 +11,19 @@ const TONOS_NAV = {
   presentaciones: "bg-cyan-100 text-cyan-700",
 };
 
+const claseFoco =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 const claseOpcionCuenta =
-  "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-sky-50 hover:text-[#1878B6] focus-visible:outline-2 focus-visible:outline-[#1878B6]";
+  `flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-sky-50 hover:text-[#1878B6] ${claseFoco}`;
 const claseIconoCuenta = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
 
 // Shell del panel para quien no hace funciones administrativas (alumnos y
-// docentes): topbar simple, sin sidebar. Tienen pocas secciones y un
-// dashboard tipo "administrador" les queda grande. PanelLayout decide cuándo
-// usar este shell en vez de DashboardLayout (ver pages/Panel/index.jsx).
+// docentes): topbar simple en escritorio y barra fija inferior en móvil (< sm).
+// PanelLayout decide cuándo usar este shell en vez de DashboardLayout (ver
+// pages/Panel/index.jsx).
 //
 // Las secciones "próximamente" no aparecen en la barra: solo llevarían a una
-// pantalla vacía. Cada Inicio avisa que vienen en un próximo sprint.
+// pantalla vacía. Cada Inicio avisa que estarán disponibles próximamente.
 export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuenta, navegacion, onCerrarSesion, children }) {
   const [perfilAbierto, setPerfilAbierto] = useState(false);
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
@@ -76,14 +78,18 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
-      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 shadow-[0_1px_0_0_rgba(15,23,42,0.03)] backdrop-blur-xl">
-        <div className="mx-auto grid max-w-5xl grid-cols-[auto_1fr_auto] items-center gap-4 px-4 py-3.5 sm:px-6">
-          <Link to="/" aria-label="ESCATT, ir al inicio" className="flex shrink-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-4 focus-visible:ring-blue-100">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/95 shadow-[0_1px_0_0_rgba(15,23,42,0.03)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:grid sm:grid-cols-[auto_1fr_auto] sm:px-6">
+          <Link
+            to="/"
+            aria-label="ESCATT, ir al inicio"
+            className={`flex shrink-0 items-center gap-2.5 rounded-lg outline-none ${claseFoco}`}
+          >
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1878B6] text-sm font-black text-white">E</span>
-            <span className="hidden text-lg font-bold leading-none text-[#102D4B] sm:block">ESCATT</span>
+            <span className="text-lg font-bold leading-none text-[#102D4B]">ESCATT</span>
           </Link>
 
-          <nav aria-label="Navegación" className="flex min-w-0 items-center justify-center gap-1.5 overflow-x-auto">
+          <nav aria-label="Navegación" className="hidden min-w-0 items-center justify-center gap-1.5 overflow-x-auto sm:flex">
             {items.map((item) => {
               const Icono = item.icono;
               return (
@@ -91,17 +97,17 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
                   key={item.clave}
                   to={item.ruta}
                   className={({ isActive }) =>
-                    `flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-sky-300 sm:px-4 ${
+                    `flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold outline-none transition ${claseFoco} ${
                       isActive ? "bg-[#1878B6] text-white shadow-sm shadow-[#1878B6]/30" : "text-slate-600 hover:bg-slate-100"
                     }`
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${isActive ? "bg-white/20 text-white" : TONOS_NAV[item.clave] ?? "bg-slate-100 text-slate-500"}`}>
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${isActive ? "bg-white/20 text-white" : TONOS_NAV[item.clave] ?? "bg-slate-100 text-slate-600"}`}>
                         <Icono className="h-3.5 w-3.5" />
                       </span>
-                      <span className="sr-only sm:not-sr-only">{item.etiqueta}</span>
+                      <span>{item.etiqueta}</span>
                     </>
                   )}
                 </NavLink>
@@ -117,7 +123,7 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
               aria-expanded={perfilAbierto}
               aria-controls="panel-sencillo-perfil"
               aria-label={`Opciones de cuenta de ${nombreCorto}`}
-              className={`flex min-h-12 items-center gap-2.5 rounded-2xl border py-1.5 pl-1.5 pr-2.5 outline-none transition focus-visible:ring-4 focus-visible:ring-sky-100 ${
+              className={`flex min-h-12 items-center gap-2.5 rounded-2xl border py-1.5 pl-1.5 pr-1.5 outline-none transition sm:pr-2.5 ${claseFoco} ${
                 perfilAbierto ? "border-sky-200 bg-sky-50/70" : "border-transparent hover:border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -128,12 +134,12 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
                 <span className="block truncate text-sm font-bold text-slate-800">{nombreCorto}</span>
                 <span className="block truncate text-xs font-medium text-[#1878B6]">{etiquetaRol}</span>
               </span>
-              <span aria-hidden="true" className={`hidden h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2 border-slate-400 transition-transform sm:block ${perfilAbierto ? "-rotate-[135deg]" : ""}`} />
+              <span aria-hidden="true" className={`hidden h-2 w-2 shrink-0 rotate-45 border-b-2 border-r-2 border-slate-500 transition-transform sm:block ${perfilAbierto ? "-rotate-[135deg]" : ""}`} />
             </button>
             {perfilAbierto && (
               <div
                 id="panel-sencillo-perfil"
-                className="absolute right-0 top-full mt-3 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-xl"
+                className="absolute right-0 top-full z-40 mt-3 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-xl"
               >
                 <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50 px-4 py-4">
                   <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-[#1878B6]">
@@ -141,7 +147,7 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
                   </span>
                   <div className="min-w-0">
                     <p className="break-words text-sm font-semibold text-slate-800">{nombre}</p>
-                    <p className="mt-1 text-xs text-slate-500">{detalleCuenta}</p>
+                    <p className="mt-1 text-xs text-slate-600">{detalleCuenta}</p>
                   </div>
                 </div>
                 <div className="p-2">
@@ -166,7 +172,51 @@ export default function PanelSencilloLayout({ usuario, etiquetaRol, detalleCuent
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8 sm:px-6 sm:pb-8">
+        {children}
+      </main>
+
+      <nav
+        aria-label="Navegación"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/90 bg-white/95 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
+        <div className="mx-auto flex max-w-lg items-stretch gap-1 px-1.5 py-1.5">
+          {items.map((item) => {
+            const Icono = item.icono;
+            return (
+              <NavLink
+                key={item.clave}
+                to={item.ruta}
+                className={({ isActive }) =>
+                  `flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center outline-none transition ${claseFoco} ${
+                    isActive ? "bg-sky-50 text-[#1878B6]" : "text-slate-600 hover:bg-slate-100/80"
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                        isActive ? "bg-[#1878B6] text-white" : TONOS_NAV[item.clave] ?? "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      <Icono className="h-3.5 w-3.5" />
+                    </span>
+                    <span
+                      className={`line-clamp-2 block w-full break-words text-xs leading-tight ${
+                        isActive ? "font-bold text-[#1878B6]" : "font-medium text-slate-600"
+                      }`}
+                    >
+                      {item.etiqueta}
+                    </span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
