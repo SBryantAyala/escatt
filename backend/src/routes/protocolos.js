@@ -451,8 +451,7 @@ router.get(
 // sinodal entrega su evaluación (HU-21). Observaciones obligatorias si es
 // "no_aprobado". Una vez entregada no se puede modificar.
 //
-// Pendiente (HU-27): el plazo de entrega sale del Calendario de Actividades
-// de la CATT, que todavía no existe. Cuando exista, se valida aquí.
+// En modo estricto se valida la etapa de evaluación de la ronda en curso.
 router.post(
   "/:id/evaluacion",
   ruta(async (req, res) => {
@@ -790,8 +789,7 @@ router.delete(
 // sinodales: se archivan y reinician solo las evaluaciones "no_aprobado"; quien
 // aprobó conserva su aprobación y quien no había evaluado sigue pendiente.
 //
-// Pendiente (HU-27): el plazo para reenviar sale del Calendario de
-// Actividades de la CATT, que todavía no existe. Cuando exista, se valida aquí.
+// En modo estricto se valida la etapa registro_reestructurados del periodo.
 router.post(
   "/:id/reenvio",
   requiereRol("alumno"),
@@ -822,7 +820,7 @@ router.post(
     try {
       resultado = await enTransaccion(async (client) => {
         const { rows: prot } = await client.query(
-          "SELECT alumno_id, titulo, resumen, estado, ronda FROM protocolos WHERE id = $1 FOR UPDATE",
+          "SELECT alumno_id, titulo, resumen, estado, ronda, periodo FROM protocolos WHERE id = $1 FOR UPDATE",
           [id],
         );
         const p = prot[0];
@@ -861,6 +859,7 @@ router.post(
           };
         }
 
+        await exigirEtapaAbierta(p.periodo, "registro_reestructurados", undefined, client);
         await guardarVersionInicial(client, id);
         const resumenNuevo = resumen || p.resumen;
         await client.query("UPDATE protocolos SET resumen = $1 WHERE id = $2", [resumenNuevo, id]);
