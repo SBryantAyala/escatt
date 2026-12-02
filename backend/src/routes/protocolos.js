@@ -110,14 +110,19 @@ const SQL_DIRECTORES = `(SELECT json_agg(
             CASE WHEN d.externo_id IS NULL
               THEN json_build_object(
                      'id', d.docente_id, 'externo_id', NULL::int, 'externo', false,
-                     'nombre', concat_ws(' ', du.nombre, du.apellido_paterno, du.apellido_materno))
+                     'nombre', concat_ws(' ', du.nombre, du.apellido_paterno, du.apellido_materno),
+                     'academia', CASE WHEN da.id IS NOT NULL
+                       THEN json_build_object('id', da.id, 'nombre', da.nombre)
+                     END)
               ELSE json_build_object(
                      'id', NULL::int, 'externo_id', e.id, 'externo', true,
-                     'nombre', e.nombre, 'institucion', e.institucion)
+                     'nombre', e.nombre, 'institucion', e.institucion, 'academia', NULL)
             END
             ORDER BY d.externo_id IS NOT NULL, COALESCE(du.apellido_paterno, e.nombre), COALESCE(du.nombre, e.nombre))
      FROM protocolo_directores d
      LEFT JOIN usuarios du ON du.id = d.docente_id
+     LEFT JOIN docentes dd ON dd.usuario_id = d.docente_id
+     LEFT JOIN academias da ON da.id = dd.academia_id
      LEFT JOIN directores_externos e ON e.id = d.externo_id
     WHERE d.protocolo_id = p.id)`;
 
@@ -451,8 +456,7 @@ router.get(
 // sinodal entrega su evaluación (HU-21). Observaciones obligatorias si es
 // "no_aprobado". Una vez entregada no se puede modificar.
 //
-// Pendiente (HU-27): el plazo de entrega sale del Calendario de Actividades
-// de la CATT, que todavía no existe. Cuando exista, se valida aquí.
+// En modo estricto se valida la etapa de evaluación de la ronda en curso.
 router.post(
   "/:id/evaluacion",
   ruta(async (req, res) => {
@@ -790,8 +794,7 @@ router.delete(
 // sinodales: se archivan y reinician solo las evaluaciones "no_aprobado"; quien
 // aprobó conserva su aprobación y quien no había evaluado sigue pendiente.
 //
-// Pendiente (HU-27): el plazo para reenviar sale del Calendario de
-// Actividades de la CATT, que todavía no existe. Cuando exista, se valida aquí.
+// En modo estricto se valida la etapa registro_reestructurados del periodo.
 router.post(
   "/:id/reenvio",
   requiereRol("alumno"),
@@ -822,7 +825,7 @@ router.post(
     try {
       resultado = await enTransaccion(async (client) => {
         const { rows: prot } = await client.query(
-          "SELECT alumno_id, titulo, resumen, estado, ronda FROM protocolos WHERE id = $1 FOR UPDATE",
+          "SELECT alumno_id, titulo, resumen, estado, ronda, periodo FROM protocolos WHERE id = $1 FOR UPDATE",
           [id],
         );
         const p = prot[0];
@@ -861,6 +864,7 @@ router.post(
           };
         }
 
+        await exigirEtapaAbierta(p.periodo, "registro_reestructurados", undefined, client);
         await guardarVersionInicial(client, id);
         const resumenNuevo = resumen || p.resumen;
         await client.query("UPDATE protocolos SET resumen = $1 WHERE id = $2", [resumenNuevo, id]);
