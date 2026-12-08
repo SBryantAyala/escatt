@@ -1,27 +1,40 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IconoCalendario } from "../../components/iconos";
+import { useAviso } from "../../components/ui/Avisos";
+import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { useSesion } from "../../context/SesionContext";
 import { api } from "../../lib/api";
 import {
+  ERROR_PERIODO,
   ETAPAS,
   ETIQUETAS_ETAPA,
+  esPeriodoValido,
   estadoEtapa,
   formatearDiaCorto,
   formatearFechaPublicacion,
   formatearRango,
   hoyCatt,
+  validarPublicacion,
 } from "../../lib/calendario";
 import { ROLES_CATT, tieneRol } from "../../lib/roles";
-import { claseBotonSecundario } from "../Protocolo/estilos";
+import {
+  claseBotonPrimario,
+  claseBotonSecundario,
+  claseFoco,
+} from "../Protocolo/estilos";
+import EditorEtapa from "./EditorEtapa";
+import FormularioBorrador from "./FormularioBorrador";
 
 const BADGE_ESTADO = {
   en_curso: { texto: "En curso", variante: "info", extra: "font-semibold" },
   proxima: { texto: "Próxima", variante: "alerta", extra: "font-semibold" },
   cerrada: { texto: "Cerrada", variante: "neutro", extra: "!text-slate-700" },
 };
+
+const claseInputPeriodo = `min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-500 hover:border-sky-400 focus:border-[#1878B6] ${claseFoco}`;
 
 function ordenarActividades(actividades = []) {
   return [...actividades].sort((a, b) => {
@@ -68,9 +81,11 @@ function resumenActual(etapas) {
 
 export default function CalendarioPage() {
   const { usuario } = useSesion();
-  const [searchParams] = useSearchParams();
+  const aviso = useAviso();
+  const [searchParams, setSearchParams] = useSearchParams();
   const periodoSolicitado = searchParams.get("periodo")?.trim() || "";
   const esCatt = tieneRol(usuario, ...ROLES_CATT);
+  const esEjecutivo = tieneRol(usuario, "catt_ejecutivo");
 
   const [calendario, setCalendario] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -78,12 +93,52 @@ export default function CalendarioPage() {
   const [error, setError] = useState(null);
   const [intentos, setIntentos] = useState(0);
 
+  // Selector de periodo (solo catt_ejecutivo)
+  const [periodoInput, setPeriodoInput] = useState(periodoSolicitado);
+  const [errorPeriodoInput, setErrorPeriodoInput] = useState(null);
+
+  // Edición de borrador, publicación y corrección inline (solo catt_ejecutivo)
+  const [editandoBorrador, setEditandoBorrador] = useState(false);
+  const [etapaEnCorreccion, setEtapaEnCorreccion] = useState(null);
+  const [motivosPublicacion, setMotivosPublicacion] = useState([]);
+  const [errorPublicacion, setErrorPublicacion] = useState(null);
+  const [dialogoPublicar, setDialogoPublicar] = useState(false);
+  const [publicando, setPublicando] = useState(false);
+
+  // Control de cambios sin guardar
+  const [hayCambiosSinGuardar, setHayCambiosSinGuardar] = useState(false);
+  const [accionPendienteSalir, setAccionPendienteSalir] = useState(null);
+
+  const manejarCambioSucio = useCallback((sucio) => {
+    setHayCambiosSinGuardar(Boolean(sucio));
+  }, []);
+
+  useEffect(() => {
+    setPeriodoInput(periodoSolicitado);
+    setErrorPeriodoInput(null);
+  }, [periodoSolicitado]);
+
+  useEffect(() => {
+    if (!hayCambiosSinGuardar) return undefined;
+    function alCerrarPestana(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", alCerrarPestana);
+    return () => window.removeEventListener("beforeunload", alCerrarPestana);
+  }, [hayCambiosSinGuardar]);
+
   useEffect(() => {
     let activo = true;
     setCargando(true);
     setSinCalendario(false);
     setError(null);
     setCalendario(null);
+    setEditandoBorrador(false);
+    setEtapaEnCorreccion(null);
+    setMotivosPublicacion([]);
+    setErrorPublicacion(null);
+    setHayCambiosSinGuardar(false);
 
     const ruta = periodoSolicitado
       ? `/api/calendario?periodo=${encodeURIComponent(periodoSolicitado)}`
@@ -125,6 +180,79 @@ export default function CalendarioPage() {
   const fechaPublicacion = calendario?.publicado_en
     ? formatearFechaPublicacion(calendario.publicado_en)
     : "";
+  const esBorrador = Boolean(calendario && !calendario.publicado_en);
+  const estaPublicado = Boolean(calendario?.publicado_en);
+
+  function ejecutarConGuardia(accion) {
+    if (hayCambiosSinGuardar) {
+      setAccionPendienteSalir(() => accion);
+      return;
+    }
+    accion();
+  }
+
+  function alBuscarPeriodo(e) {
+    e.preventDefault();
+    const limpio = periodoInput.trim();
+    if (!limpio) {
+      setErrorPeriodoInput(null);
+      if (periodoSolicitado) {
+        ejecutarConGuardia(() => {
+          setHayCambiosSinGuardar(false);
+          setSearchParams({});
+        });
+      }
+      return;
+    }
+    if (!esPeriodoValido(limpio)) {
+      setErrorPeriodoInput(ERROR_PERIODO);
+      return;
+    }
+    setErrorPeriodoInput(null);
+    if (limpio === periodoSolicitado) {
+      ejecutarConGuardia(() => {
+        setHayCambiosSinGuardar(false);
+        setIntentos((n) => n + 1);
+      });
+      return;
+    }
+    ejecutarConGuardia(() => {
+      setHayCambiosSinGuardar(false);
+      setSearchParams({ periodo: limpio });
+    });
+  }
+
+  function alIntentarPublicar() {
+    setErrorPublicacion(null);
+    const revision = validarPublicacion(calendario?.actividades ?? [], hoyCatt());
+    if (!revision.valido) {
+      setMotivosPublicacion(revision.motivos);
+      return;
+    }
+    setMotivosPublicacion([]);
+    setDialogoPublicar(true);
+  }
+
+  async function confirmarPublicacion() {
+    if (!calendario?.periodo) return;
+    setPublicando(true);
+    setErrorPublicacion(null);
+    try {
+      const publicado = await api(
+        `/api/calendario/${encodeURIComponent(calendario.periodo)}/publicar`,
+        { method: "POST" },
+      );
+      setDialogoPublicar(false);
+      setMotivosPublicacion([]);
+      setCalendario(publicado);
+      aviso.exito("Calendario publicado.");
+    } catch (err) {
+      setDialogoPublicar(false);
+      setErrorPublicacion(err?.message || "No se pudo publicar el calendario. Inténtalo de nuevo.");
+    } finally {
+      setPublicando(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -155,6 +283,52 @@ export default function CalendarioPage() {
         )}
       </header>
 
+      {esEjecutivo && (
+        <form
+          onSubmit={alBuscarPeriodo}
+          noValidate
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1 sm:max-w-xs">
+              <label
+                htmlFor="calendario-periodo"
+                className="mb-1 block text-sm font-semibold text-slate-800"
+              >
+                Periodo
+              </label>
+              <input
+                id="calendario-periodo"
+                type="text"
+                value={periodoInput}
+                onChange={(e) => {
+                  setPeriodoInput(e.target.value);
+                  if (errorPeriodoInput) setErrorPeriodoInput(null);
+                }}
+                placeholder="2027-1"
+                aria-describedby="calendario-periodo-ayuda"
+                aria-invalid={Boolean(errorPeriodoInput) || undefined}
+                className={claseInputPeriodo}
+              />
+            </div>
+            <button
+              type="submit"
+              className={`${claseBotonSecundario} min-h-11 shrink-0 bg-white`}
+            >
+              Ver periodo
+            </button>
+          </div>
+          <p id="calendario-periodo-ayuda" className="mt-1.5 text-xs text-slate-600">
+            Ejemplo: 2027-1. Déjalo vacío para consultar el periodo vigente.
+          </p>
+          {errorPeriodoInput && (
+            <p role="alert" className="mt-2 text-sm font-medium text-rose-700">
+              {errorPeriodoInput}
+            </p>
+          )}
+        </form>
+      )}
+
       {cargando && (
         <div
           role="status"
@@ -168,7 +342,7 @@ export default function CalendarioPage() {
         </div>
       )}
 
-      {!cargando && sinCalendario && (
+      {!cargando && sinCalendario && !editandoBorrador && (
         <section
           aria-live="polite"
           className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-8"
@@ -176,12 +350,26 @@ export default function CalendarioPage() {
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-[#1878B6]">
             <IconoCalendario className="h-6 w-6" />
           </span>
-          <p className="mt-4 text-base font-semibold text-slate-800">
-            La CATT todavía no publica el calendario de actividades de este periodo.
-          </p>
-          {esCatt && (
-            <p className="mt-2 text-sm text-slate-600">
-              La edición del calendario llegará en la siguiente actualización.
+          {esEjecutivo ? (
+            <>
+              <p className="mt-4 text-base font-semibold text-slate-800">
+                {periodoSolicitado
+                  ? `Aún no hay calendario para el periodo ${periodoSolicitado}.`
+                  : "Aún no hay calendario para el periodo vigente."}
+              </p>
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => setEditandoBorrador(true)}
+                  className={claseBotonPrimario}
+                >
+                  Crear calendario
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="mt-4 text-base font-semibold text-slate-800">
+              La CATT todavía no publica el calendario de actividades de este periodo.
             </p>
           )}
         </section>
@@ -198,15 +386,94 @@ export default function CalendarioPage() {
           <button
             type="button"
             onClick={() => setIntentos((n) => n + 1)}
-            className={`${claseBotonSecundario} border-rose-200 bg-white text-rose-800 hover:bg-rose-100`}
+            className={`${claseBotonSecundario} min-h-11 border-rose-200 bg-white text-rose-800 hover:bg-rose-100`}
           >
             Reintentar
           </button>
         </div>
       )}
 
-      {!cargando && calendario && (
+      {!cargando && esEjecutivo && editandoBorrador && (
+        <FormularioBorrador
+          periodoInicial={calendario?.periodo || periodoSolicitado}
+          actividadesIniciales={calendario?.actividades ?? []}
+          esNuevo={!calendario}
+          onCambioSucio={manejarCambioSucio}
+          onGuardado={(guardado) => {
+            setCalendario(guardado);
+            setSinCalendario(false);
+            setEditandoBorrador(false);
+            setMotivosPublicacion([]);
+            setErrorPublicacion(null);
+            setPeriodoInput(guardado.periodo);
+            if (periodoSolicitado && guardado.periodo !== periodoSolicitado) {
+              setSearchParams({ periodo: guardado.periodo });
+            } else if (!periodoSolicitado && !calendario) {
+              setSearchParams({ periodo: guardado.periodo });
+            }
+          }}
+          onCancelar={() =>
+            ejecutarConGuardia(() => {
+              setHayCambiosSinGuardar(false);
+              setEditandoBorrador(false);
+            })
+          }
+        />
+      )}
+
+      {!cargando && calendario && !editandoBorrador && (
         <>
+          {esEjecutivo && esBorrador && (
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMotivosPublicacion([]);
+                    setErrorPublicacion(null);
+                    setEditandoBorrador(true);
+                  }}
+                  className={`${claseBotonSecundario} min-h-11 bg-white`}
+                >
+                  Editar borrador
+                </button>
+                <button
+                  type="button"
+                  onClick={alIntentarPublicar}
+                  disabled={publicando}
+                  className={claseBotonPrimario}
+                >
+                  Publicar calendario
+                </button>
+              </div>
+
+              {motivosPublicacion.length > 0 && (
+                <div
+                  role="alert"
+                  className="space-y-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                >
+                  <p className="font-semibold">
+                    Todavía no se puede publicar el calendario:
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {motivosPublicacion.map((motivo) => (
+                      <li key={motivo}>{motivo}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {errorPublicacion && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+                >
+                  {errorPublicacion}
+                </div>
+              )}
+            </div>
+          )}
+
           {resumen && (
             <div
               role="status"
@@ -229,6 +496,7 @@ export default function CalendarioPage() {
               const esSiguiente =
                 resumen?.tipo === "proxima" && resumen.etapaSiguiente === actividad.etapa;
               const nombre = ETIQUETAS_ETAPA[actividad.etapa] ?? actividad.etapa;
+              const editandoEsta = etapaEnCorreccion === actividad.etapa;
 
               const estiloTarjeta = esEnCurso
                 ? "border-[#1878B6]/50 bg-sky-50/60 shadow-sm ring-1 ring-[#1878B6]/20"
@@ -276,18 +544,85 @@ export default function CalendarioPage() {
                         )}
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center pl-10 sm:pl-0">
+                    <div className="flex flex-wrap items-center gap-2 pl-10 sm:shrink-0 sm:flex-col sm:items-end sm:pl-0">
                       <Etiqueta variante={badge.variante} className={`shrink-0 ${badge.extra}`}>
                         {badge.texto}
                       </Etiqueta>
+                      {esEjecutivo && estaPublicado && (
+                        actividad.estado === "proxima" ? (
+                          !editandoEsta && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                ejecutarConGuardia(() => {
+                                  setHayCambiosSinGuardar(false);
+                                  setEtapaEnCorreccion(actividad.etapa);
+                                })
+                              }
+                              className={`${claseBotonSecundario} min-h-11 bg-white`}
+                            >
+                              Corregir fechas
+                            </button>
+                          )
+                        ) : (
+                          <span className="text-xs text-slate-600">
+                            Ya inició, no se puede corregir
+                          </span>
+                        )
+                      )}
                     </div>
                   </div>
+
+                  {esEjecutivo && estaPublicado && editandoEsta && (
+                    <EditorEtapa
+                      periodo={calendario.periodo}
+                      actividad={actividad}
+                      actividadesActuales={calendario.actividades}
+                      onCambioSucio={manejarCambioSucio}
+                      onGuardado={(actualizado) => {
+                        setCalendario(actualizado);
+                        setEtapaEnCorreccion(null);
+                      }}
+                      onCancelar={() =>
+                        ejecutarConGuardia(() => {
+                          setHayCambiosSinGuardar(false);
+                          setEtapaEnCorreccion(null);
+                        })
+                      }
+                    />
+                  )}
                 </li>
               );
             })}
           </ol>
         </>
       )}
+
+      <DialogoConfirmacion
+        abierto={dialogoPublicar}
+        titulo="Publicar calendario"
+        descripcion="Al publicar, alumnos, docentes y presidentes verán estas fechas. Después solo podrás corregir etapas que aún no hayan iniciado."
+        etiquetaConfirmar="Publicar"
+        cargando={publicando}
+        onConfirmar={confirmarPublicacion}
+        onCancelar={() => {
+          if (!publicando) setDialogoPublicar(false);
+        }}
+      />
+
+      <DialogoConfirmacion
+        abierto={Boolean(accionPendienteSalir)}
+        titulo="Tienes cambios sin guardar"
+        descripcion="Si sales ahora, perderás los cambios que hiciste en el calendario."
+        etiquetaConfirmar="Salir sin guardar"
+        onConfirmar={() => {
+          const accion = accionPendienteSalir;
+          setAccionPendienteSalir(null);
+          setHayCambiosSinGuardar(false);
+          accion?.();
+        }}
+        onCancelar={() => setAccionPendienteSalir(null)}
+      />
     </div>
   );
 }
