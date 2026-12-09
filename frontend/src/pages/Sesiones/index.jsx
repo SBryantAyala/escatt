@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -25,22 +25,35 @@ const PESTANAS = [
 function FormularioConvocatoria({ onCancelar }) {
   const aviso = useAviso();
   const navigate = useNavigate();
+  const fechaInputRef = useRef(null);
   const [tipo, setTipo] = useState("ordinaria");
   const [fechaHora, setFechaHora] = useState("");
+  const [errorFecha, setErrorFecha] = useState(null);
   const [lugar, setLugar] = useState("");
   const [orden, setOrden] = useState("");
   const [enviando, setEnviando] = useState(false);
 
   async function enviar(e) {
     e.preventDefault();
-    if (!fechaHora) return aviso.error("Indica la fecha y la hora de la sesión");
+    if (!fechaHora) {
+      setErrorFecha("Indica la fecha y la hora de la sesión.");
+      fechaInputRef.current?.focus();
+      return;
+    }
+    const fecha = new Date(fechaHora);
+    if (Number.isNaN(fecha.getTime())) {
+      setErrorFecha("La fecha y la hora no tienen un formato válido.");
+      fechaInputRef.current?.focus();
+      return;
+    }
+    setErrorFecha(null);
     setEnviando(true);
     try {
       const creada = await api("/api/sesiones", {
         method: "POST",
         body: {
           tipo,
-          fecha_hora: new Date(fechaHora).toISOString(),
+          fecha_hora: fecha.toISOString(),
           lugar: lugar.trim() || undefined,
           orden_del_dia: orden.trim() || undefined,
         },
@@ -62,30 +75,62 @@ function FormularioConvocatoria({ onCancelar }) {
     >
       <h2 className="text-base font-bold text-slate-800">Convocar sesión</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="block min-w-0">
-          <span className={claseLabel}>Fecha y hora</span>
+        <div className="min-w-0">
+          <label htmlFor="convocatoria-fecha-hora" className={claseLabel}>
+            Fecha y hora <span className="font-normal text-slate-600">(obligatorio)</span>
+          </label>
           <input
+            ref={fechaInputRef}
+            id="convocatoria-fecha-hora"
             type="datetime-local"
             value={fechaHora}
-            onChange={(e) => setFechaHora(e.target.value)}
+            onChange={(e) => {
+              setFechaHora(e.target.value);
+              if (errorFecha) setErrorFecha(null);
+            }}
+            aria-invalid={errorFecha ? "true" : undefined}
+            aria-describedby={
+              errorFecha
+                ? "convocatoria-fecha-ayuda convocatoria-fecha-error"
+                : "convocatoria-fecha-ayuda"
+            }
+            disabled={enviando}
+            className={`${claseInput} ${errorFecha ? "border-rose-400 focus:border-rose-600 focus:ring-rose-100" : ""}`}
+          />
+          <p id="convocatoria-fecha-ayuda" className="mt-1.5 text-xs text-slate-600">
+            Se permiten fechas pasadas para capturar sesiones que ya ocurrieron.
+          </p>
+          {errorFecha && (
+            <p id="convocatoria-fecha-error" role="alert" className="mt-1.5 text-sm font-medium text-rose-700">
+              {errorFecha}
+            </p>
+          )}
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="convocatoria-tipo" className={claseLabel}>
+            Tipo <span className="font-normal text-slate-600">(opcional)</span>
+          </label>
+          <select
+            id="convocatoria-tipo"
+            value={tipo}
+            onChange={(e) => setTipo(e.target.value)}
             disabled={enviando}
             className={claseInput}
-          />
-        </label>
-        <label className="block min-w-0">
-          <span className={claseLabel}>Tipo</span>
-          <select value={tipo} onChange={(e) => setTipo(e.target.value)} disabled={enviando} className={claseInput}>
+          >
             {Object.entries(TIPOS_SESION).map(([valor, etiqueta]) => (
               <option key={valor} value={valor}>
                 {etiqueta}
               </option>
             ))}
           </select>
-        </label>
+        </div>
       </div>
-      <label className="mt-4 block">
-        <span className={claseLabel}>Lugar</span>
+      <div className="mt-4">
+        <label htmlFor="convocatoria-lugar" className={claseLabel}>
+          Lugar <span className="font-normal text-slate-600">(opcional)</span>
+        </label>
         <input
+          id="convocatoria-lugar"
           type="text"
           value={lugar}
           onChange={(e) => setLugar(e.target.value)}
@@ -93,10 +138,13 @@ function FormularioConvocatoria({ onCancelar }) {
           disabled={enviando}
           className={claseInput}
         />
-      </label>
-      <label className="mt-4 block">
-        <span className={claseLabel}>Orden del día</span>
+      </div>
+      <div className="mt-4">
+        <label htmlFor="convocatoria-orden" className={claseLabel}>
+          Orden del día <span className="font-normal text-slate-600">(opcional)</span>
+        </label>
         <textarea
+          id="convocatoria-orden"
           value={orden}
           onChange={(e) => setOrden(e.target.value)}
           rows={4}
@@ -104,8 +152,8 @@ function FormularioConvocatoria({ onCancelar }) {
           disabled={enviando}
           className={claseInput}
         />
-      </label>
-      <p className="mt-3 text-xs text-slate-500">
+      </div>
+      <p className="mt-3 text-xs text-slate-600">
         Al crearla se copian los Presidentes de Academia, los expresidentes inmediatos y los integrantes que agregaste
         en la sesión anterior.
       </p>
