@@ -25,8 +25,14 @@ import {
   formatearDia,
   formatearFechaCorta,
   formatearFechaHora,
+  hoyCatt,
   valorParaInputFechaHora,
 } from "./formato";
+
+function etiquetaProtocolo(protocolo) {
+  const extra = [protocolo.alumno?.nombre, protocolo.periodo].filter(Boolean).join(" · ");
+  return extra ? `${protocolo.titulo} (${extra})` : protocolo.titulo;
+}
 
 function DatosSesion({ sesion, editable, guardando, onGuardar }) {
   const [tipo, setTipo] = useState(sesion.tipo);
@@ -277,18 +283,28 @@ function Asistencia({
 }
 
 function Acuerdos({ sesion, puedeGestionar, ocupado, protocolos, onCrear, onCambiar, onSolicitarCancelar }) {
+  const descripcionRef = useRef(null);
   const [descripcion, setDescripcion] = useState("");
+  const [errorDescripcion, setErrorDescripcion] = useState(null);
   const [responsable, setResponsable] = useState("");
   const [compromiso, setCompromiso] = useState("");
   const [protocoloId, setProtocoloId] = useState("");
   const editable = puedeGestionar && sesion.estado !== "cancelada";
   // Los acuerdos se registran durante la sesión o después, no antes.
   const yaEmpezo = sesion.estado === "realizada" || new Date(sesion.fecha_hora) <= new Date();
+  const compromisoPasado = Boolean(compromiso) && compromiso < hoyCatt();
 
   async function crear(e) {
     e.preventDefault();
+    const descripcionLimpia = descripcion.trim();
+    if (!descripcionLimpia) {
+      setErrorDescripcion("Escribe la descripción del acuerdo.");
+      descripcionRef.current?.focus();
+      return;
+    }
+    setErrorDescripcion(null);
     const creado = await onCrear({
-      descripcion: descripcion.trim(),
+      descripcion: descripcionLimpia,
       responsable: responsable.trim() || undefined,
       fecha_compromiso: compromiso || undefined,
       protocolo_id: protocoloId ? Number(protocoloId) : undefined,
@@ -362,39 +378,93 @@ function Acuerdos({ sesion, puedeGestionar, ocupado, protocolos, onCrear, onCamb
       </ul>
 
       {editable && !yaEmpezo && (
-        <p className="mt-6 border-t border-slate-100 pt-4 text-sm text-slate-500">
-          Podrás registrar acuerdos a partir de la fecha y hora de la sesión.
+        <p className="mt-6 border-t border-slate-100 pt-4 text-sm text-slate-600">
+          Podrás registrar acuerdos a partir del {formatearFechaHora(sesion.fecha_hora)}.
         </p>
       )}
 
       {editable && yaEmpezo && (
         <form onSubmit={crear} noValidate className="mt-6 border-t border-slate-100 pt-4">
           <p className="text-sm font-semibold text-slate-800">Registrar acuerdo</p>
-          <label className="mt-3 block">
-            <span className={claseLabel}>Descripción</span>
-            <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={3} maxLength={5000} disabled={ocupado} className={claseInput} />
-          </label>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block min-w-0">
-              <span className={claseLabel}>Responsable</span>
-              <input type="text" value={responsable} onChange={(e) => setResponsable(e.target.value)} maxLength={200} disabled={ocupado} className={claseInput} />
+          <div className="mt-3">
+            <label htmlFor="acuerdo-descripcion" className={claseLabel}>
+              Descripción <span className="font-normal text-slate-600">(obligatorio)</span>
             </label>
-            <label className="block min-w-0">
-              <span className={claseLabel}>Fecha compromiso</span>
-              <input type="date" value={compromiso} onChange={(e) => setCompromiso(e.target.value)} disabled={ocupado} className={claseInput} />
-            </label>
+            <textarea
+              ref={descripcionRef}
+              id="acuerdo-descripcion"
+              value={descripcion}
+              onChange={(e) => {
+                setDescripcion(e.target.value);
+                if (errorDescripcion) setErrorDescripcion(null);
+              }}
+              aria-invalid={errorDescripcion ? "true" : undefined}
+              aria-describedby={errorDescripcion ? "acuerdo-descripcion-error" : undefined}
+              rows={3}
+              maxLength={5000}
+              disabled={ocupado}
+              className={`${claseInput} ${errorDescripcion ? "border-rose-400 focus:border-rose-600 focus:ring-rose-100" : ""}`}
+            />
+            {errorDescripcion && (
+              <p id="acuerdo-descripcion-error" role="alert" className="mt-1.5 text-sm font-medium text-rose-700">
+                {errorDescripcion}
+              </p>
+            )}
           </div>
-          <label className="mt-4 block min-w-0">
-            <span className={claseLabel}>Protocolo relacionado (opcional)</span>
-            <select value={protocoloId} onChange={(e) => setProtocoloId(e.target.value)} disabled={ocupado} className={claseInput}>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="min-w-0">
+              <label htmlFor="acuerdo-responsable" className={claseLabel}>
+                Responsable <span className="font-normal text-slate-600">(opcional)</span>
+              </label>
+              <input
+                id="acuerdo-responsable"
+                type="text"
+                value={responsable}
+                onChange={(e) => setResponsable(e.target.value)}
+                maxLength={200}
+                disabled={ocupado}
+                className={claseInput}
+              />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="acuerdo-fecha-compromiso" className={claseLabel}>
+                Fecha compromiso <span className="font-normal text-slate-600">(opcional)</span>
+              </label>
+              <input
+                id="acuerdo-fecha-compromiso"
+                type="date"
+                value={compromiso}
+                onChange={(e) => setCompromiso(e.target.value)}
+                aria-describedby={compromisoPasado ? "acuerdo-fecha-aviso" : undefined}
+                disabled={ocupado}
+                className={claseInput}
+              />
+              {compromisoPasado && (
+                <p id="acuerdo-fecha-aviso" className="mt-1.5 text-xs font-medium text-amber-800">
+                  Esta fecha es anterior a hoy. Puedes guardarla así si corresponde a un acuerdo pasado.
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="mt-4 min-w-0">
+            <label htmlFor="acuerdo-protocolo" className={claseLabel}>
+              Protocolo relacionado <span className="font-normal text-slate-600">(opcional)</span>
+            </label>
+            <select
+              id="acuerdo-protocolo"
+              value={protocoloId}
+              onChange={(e) => setProtocoloId(e.target.value)}
+              disabled={ocupado}
+              className={claseInput}
+            >
               <option value="">Ninguno</option>
               {protocolos.map((p) => (
                 <option key={p.id} value={p.id}>
-                  #{p.id} · {p.titulo}
+                  {etiquetaProtocolo(p)}
                 </option>
               ))}
             </select>
-          </label>
+          </div>
           <button type="submit" disabled={ocupado} className={`mt-4 ${claseBotonSecundario}`}>
             Agregar acuerdo
           </button>
