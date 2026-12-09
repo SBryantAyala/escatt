@@ -1,3 +1,9 @@
+import {
+  formatearDia as formatearDiaCalendario,
+  formatearFechaPublicacion,
+  hoyCatt,
+} from "../../lib/calendario";
+
 export const ESTADOS_SESION = {
   convocada: { etiqueta: "Convocada", variante: "info" },
   realizada: { etiqueta: "Realizada", variante: "exito" },
@@ -13,28 +19,26 @@ export const ESTADOS_ACUERDO = {
 
 export const TIPOS_SESION = { ordinaria: "Ordinaria", extraordinaria: "Extraordinaria" };
 
+export { hoyCatt };
+
 export function formatearFechaHora(iso) {
-  return new Date(iso).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" });
+  return new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export { formatearFecha as formatearFechaCorta } from "../../lib/fechas";
+export function formatearFechaCorta(iso) {
+  return formatearFechaPublicacion(iso);
+}
 
 export function formatearDia(dia) {
   if (!dia) return null;
-  const [anio, mes, d] = dia.split("-").map(Number);
-  return new Date(anio, mes - 1, d).toLocaleDateString("es-MX", { dateStyle: "medium" });
-}
-
-function hoyISO() {
-  const ahora = new Date();
-  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}-${String(ahora.getDate()).padStart(2, "0")}`;
+  return formatearDiaCalendario(dia);
 }
 
 export function estaVencido(acuerdo) {
   return (
     ["pendiente", "en_proceso"].includes(acuerdo.estado) &&
     Boolean(acuerdo.fecha_compromiso) &&
-    acuerdo.fecha_compromiso < hoyISO()
+    acuerdo.fecha_compromiso < hoyCatt()
   );
 }
 
