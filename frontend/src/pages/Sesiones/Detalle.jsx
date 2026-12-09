@@ -9,8 +9,10 @@ import { api, descargarArchivo } from "../../lib/api";
 import { ROLES_GESTION, tieneRol } from "../../lib/roles";
 import {
   claseArchivo,
+  claseBotonPeligro,
   claseBotonPrimario,
   claseBotonSecundario,
+  claseFoco,
   claseInput,
   claseLabel,
   claseTarjeta,
@@ -129,7 +131,15 @@ function DatosSesion({ sesion, editable, guardando, onGuardar }) {
   );
 }
 
-function Asistencia({ sesion, puedeGestionar, ocupado, onGuardar, onAgregar, onQuitar }) {
+function Asistencia({
+  sesion,
+  puedeGestionar,
+  ocupado,
+  onGuardar,
+  onAgregar,
+  onQuitar,
+  onCambioAsistencia,
+}) {
   const [presentes, setPresentes] = useState(() => new Set(sesion.asistentes.filter((a) => a.asistio).map((a) => a.id)));
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState("");
@@ -150,7 +160,13 @@ function Asistencia({ sesion, puedeGestionar, ocupado, onGuardar, onAgregar, onQ
     });
   }, [sesion.asistentes]);
 
-  const sinGuardar = sesion.asistentes.some((a) => a.asistio !== presentes.has(a.id));
+  const sinGuardar = editable && sesion.asistentes.some((a) => a.asistio !== presentes.has(a.id));
+
+  useEffect(() => {
+    onCambioAsistencia?.(sinGuardar, [...presentes]);
+  }, [sinGuardar, presentes, onCambioAsistencia]);
+
+  useEffect(() => () => onCambioAsistencia?.(false, []), [onCambioAsistencia]);
 
   function alternar(id) {
     sucio.current = true;
@@ -179,44 +195,46 @@ function Asistencia({ sesion, puedeGestionar, ocupado, onGuardar, onAgregar, onQ
         <h2 id="asistencia-sesion" className="text-base font-bold text-slate-800">
           Integrantes y asistencia
         </h2>
-        <span className="text-sm text-slate-500">
+        <span className="text-sm text-slate-600">
           {guardados} de {sesion.asistentes.length} presentes
         </span>
       </div>
 
       <ul className="mt-3 divide-y divide-slate-100">
         {sesion.asistentes.map((a) => (
-          <li key={a.id} className="flex items-center gap-3 py-2">
-            {editable ? (
-              <input
-                type="checkbox"
-                id={`asistente-${a.id}`}
-                checked={presentes.has(a.id)}
-                onChange={() => alternar(a.id)}
-                disabled={ocupado}
-                className="h-5 w-5 shrink-0 rounded border-slate-300 accent-[#1878B6]"
-              />
-            ) : (
-              <span
-                aria-label={a.asistio ? "Presente" : "Ausente"}
-                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  a.asistio ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"
-                }`}
-              >
-                {a.asistio ? "✓" : "–"}
-              </span>
-            )}
-            <label htmlFor={`asistente-${a.id}`} className="min-w-0 flex-1 text-sm text-slate-800">
-              <span className="font-semibold">{a.nombre}</span>
-              <span className="block text-xs text-slate-500">{a.cargo}</span>
-            </label>
+          <li key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 sm:flex-nowrap">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              {editable ? (
+                <input
+                  type="checkbox"
+                  id={`asistente-${a.id}`}
+                  checked={presentes.has(a.id)}
+                  onChange={() => alternar(a.id)}
+                  disabled={ocupado}
+                  className={`h-5 w-5 shrink-0 rounded border-slate-300 accent-[#1878B6] ${claseFoco}`}
+                />
+              ) : (
+                <span
+                  aria-label={a.asistio ? "Presente" : "Ausente"}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    a.asistio ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {a.asistio ? "✓" : "–"}
+                </span>
+              )}
+              <label htmlFor={`asistente-${a.id}`} className="min-w-0 flex-1 break-words text-sm text-slate-800">
+                <span className="font-semibold">{a.nombre}</span>
+                <span className="block break-words text-xs text-slate-600">{a.cargo}</span>
+              </label>
+            </div>
             {editable && sesion.estado === "convocada" && (
               <button
                 type="button"
                 onClick={() => onQuitar(a)}
                 disabled={ocupado}
                 aria-label={`Quitar a ${a.nombre}`}
-                className="min-h-10 shrink-0 rounded-full px-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+                className={`shrink-0 ${claseBotonPeligro}`}
               >
                 Quitar
               </button>
@@ -230,11 +248,11 @@ function Asistencia({ sesion, puedeGestionar, ocupado, onGuardar, onAgregar, onQ
           <button type="button" onClick={() => onGuardar([...presentes])} disabled={ocupado} className={`mt-3 ${claseBotonPrimario}`}>
             Guardar asistencia
           </button>
-          {sinGuardar && <p className="mt-2 text-xs font-semibold text-amber-700">Hay cambios de asistencia sin guardar.</p>}
+          {sinGuardar && <p className="mt-2 text-xs font-semibold text-amber-800">Hay cambios de asistencia sin guardar.</p>}
 
           <form onSubmit={agregar} noValidate className="mt-6 border-t border-slate-100 pt-4">
             <p className="text-sm font-semibold text-slate-800">Agregar integrante o invitado</p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               Para quien no tiene cuenta: Director, Subdirector Académico, Jefes de Departamento. Se conserva para las
               siguientes sesiones.
             </p>
@@ -258,7 +276,7 @@ function Asistencia({ sesion, puedeGestionar, ocupado, onGuardar, onAgregar, onQ
   );
 }
 
-function Acuerdos({ sesion, puedeGestionar, ocupado, protocolos, onCrear, onCambiar }) {
+function Acuerdos({ sesion, puedeGestionar, ocupado, protocolos, onCrear, onCambiar, onSolicitarCancelar }) {
   const [descripcion, setDescripcion] = useState("");
   const [responsable, setResponsable] = useState("");
   const [compromiso, setCompromiso] = useState("");
@@ -289,7 +307,7 @@ function Acuerdos({ sesion, puedeGestionar, ocupado, protocolos, onCrear, onCamb
         Acuerdos
       </h2>
 
-      {sesion.acuerdos.length === 0 && <p className="mt-3 text-sm text-slate-400">Todavía no hay acuerdos en esta sesión.</p>}
+      {sesion.acuerdos.length === 0 && <p className="mt-3 text-sm text-slate-600">Todavía no hay acuerdos en esta sesión.</p>}
 
       <ul className="mt-3 space-y-3">
         {sesion.acuerdos.map((a) => {
@@ -297,7 +315,7 @@ function Acuerdos({ sesion, puedeGestionar, ocupado, protocolos, onCrear, onCamb
           return (
             <li key={a.id} className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <p className="min-w-0 whitespace-pre-line text-sm text-slate-800">
+                <p className="min-w-0 flex-1 break-words whitespace-pre-line text-sm text-slate-800">
                   <span className="font-semibold">Acuerdo {a.numero}. </span>
                   {a.descripcion}
                 </p>
@@ -306,22 +324,29 @@ function Acuerdos({ sesion, puedeGestionar, ocupado, protocolos, onCrear, onCamb
                   {!editable && <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>}
                 </div>
               </div>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 break-words text-xs text-slate-600">
                 {a.responsable ? `Responsable: ${a.responsable}` : "Sin responsable"}
                 {a.fecha_compromiso && ` · Compromiso: ${formatearDia(a.fecha_compromiso)}`}
                 {a.protocolo && ` · Protocolo: ${a.protocolo.titulo}`}
                 {a.cumplido_en && ` · Cumplido el ${formatearFechaCorta(a.cumplido_en)}`}
               </p>
-              {a.observaciones && <p className="mt-1 text-xs text-slate-600">{a.observaciones}</p>}
+              {a.observaciones && <p className="mt-1 break-words text-xs text-slate-600">{a.observaciones}</p>}
               {editable && (
                 <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-semibold text-slate-700">Estado</span>
                   <select
                     value={a.estado}
-                    onChange={(e) => onCambiar(a.id, { estado: e.target.value })}
+                    onChange={(e) => {
+                      const nuevoEstado = e.target.value;
+                      if (nuevoEstado === "cancelado" && a.estado !== "cancelado") {
+                        onSolicitarCancelar(a);
+                        return;
+                      }
+                      onCambiar(a.id, { estado: nuevoEstado });
+                    }}
                     disabled={ocupado}
                     aria-label={`Estado del acuerdo ${a.numero}`}
-                    className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
+                    className={`min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm ${claseFoco}`}
                   >
                     {Object.entries(ESTADOS_ACUERDO).map(([valor, e]) => (
                       <option key={valor} value={valor}>
@@ -407,7 +432,7 @@ function Minuta({ sesion, puedeGestionar, ocupado, onSubir }) {
           Ver minuta
         </button>
       ) : (
-        <p className="mt-3 text-sm text-slate-400">Todavía no se sube la minuta firmada.</p>
+        <p className="mt-3 text-sm text-slate-600">Todavía no se sube la minuta firmada.</p>
       )}
       {puedeGestionar && (
         <form onSubmit={subir} noValidate className="mt-4">
@@ -434,8 +459,28 @@ export default function SesionDetalle({ actor, sesionId }) {
   const [errorCarga, setErrorCarga] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [confirmando, setConfirmando] = useState(null);
+  const [asistentePorQuitar, setAsistentePorQuitar] = useState(null);
+  const [acuerdoPorCancelar, setAcuerdoPorCancelar] = useState(null);
+  const [asistenciaSinGuardar, setAsistenciaSinGuardar] = useState(false);
+  const presentesPendientesRef = useRef([]);
+
+  const manejarCambioAsistencia = useCallback((sinGuardar, idsPresentes) => {
+    setAsistenciaSinGuardar(sinGuardar);
+    presentesPendientesRef.current = idsPresentes;
+  }, []);
+
+  useEffect(() => {
+    if (!asistenciaSinGuardar) return undefined;
+    function alSalir(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", alSalir);
+    return () => window.removeEventListener("beforeunload", alSalir);
+  }, [asistenciaSinGuardar]);
 
   const cargar = useCallback(() => {
+    setErrorCarga(null);
     api(`/api/sesiones/${sesionId}`)
       .then(setSesion)
       .catch((e) => setErrorCarga(e.message));
@@ -466,20 +511,63 @@ export default function SesionDetalle({ actor, sesionId }) {
     } finally {
       setOcupado(false);
       setConfirmando(null);
+      setAsistentePorQuitar(null);
+      setAcuerdoPorCancelar(null);
     }
   }
 
   const base = `/api/sesiones/${sesionId}`;
 
+  async function marcarComoRealizada() {
+    if (!asistenciaSinGuardar) {
+      return ejecutar(
+        () => api(base, { method: "PATCH", body: { estado: "realizada" } }),
+        "Sesión marcada como realizada.",
+      );
+    }
+    setOcupado(true);
+    try {
+      const conAsistencia = await api(`${base}/asistencia`, {
+        method: "PUT",
+        body: { asistieron: presentesPendientesRef.current },
+      });
+      setSesion(conAsistencia);
+      const realizada = await api(base, { method: "PATCH", body: { estado: "realizada" } });
+      setSesion(realizada);
+      aviso.exito("Asistencia guardada y sesión marcada como realizada.");
+      return true;
+    } catch (err) {
+      aviso.error(err.message);
+      if (err.status === 409) cargar();
+      return false;
+    } finally {
+      setOcupado(false);
+      setConfirmando(null);
+    }
+  }
+
   if (errorCarga) {
     return (
       <div className="min-w-0">
-        <Link to="/panel/sesiones" className="text-sm font-semibold text-[#1878B6] hover:underline">
-          ← Sesiones
+        <Link
+          to="/panel/sesiones"
+          className={`inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-[#1878B6] hover:underline ${claseFoco}`}
+        >
+          ← Sesiones CATT
         </Link>
-        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          No se pudo cargar la sesión. {errorCarga}
-        </p>
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          <p className="min-w-0 flex-1">No se pudo cargar la sesión. {errorCarga}</p>
+          <button
+            type="button"
+            onClick={cargar}
+            className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}
+          >
+            Reintentar
+          </button>
+        </div>
       </div>
     );
   }
@@ -490,37 +578,45 @@ export default function SesionDetalle({ actor, sesionId }) {
   return (
     <div className="min-w-0 space-y-6">
       <div>
-        <Link to="/panel/sesiones" className="text-sm font-semibold text-[#1878B6] hover:underline">
-          ← Sesiones
+        <Link
+          to="/panel/sesiones"
+          className={`inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-[#1878B6] hover:underline ${claseFoco}`}
+        >
+          ← Sesiones CATT
         </Link>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#1878B6]">
               <IconoCalendario className="h-6 w-6" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-2xl font-bold text-slate-900">Sesión {TIPOS_SESION[sesion.tipo].toLowerCase()}</h1>
-              <p className="mt-1 text-sm text-slate-500">{formatearFechaHora(sesion.fecha_hora)}</p>
+              <p className="mt-1 text-sm text-slate-600">{formatearFechaHora(sesion.fecha_hora)}</p>
             </div>
           </div>
           <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
         </div>
         {puedeGestionar && sesion.estado === "convocada" && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => setConfirmando("realizada")} disabled={ocupado} className={claseBotonPrimario}>
-              Marcar como realizada
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmando("cancelada")}
-              disabled={ocupado}
-              className="min-h-11 rounded-full border border-red-200 px-6 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
-            >
-              Cancelar sesión
-            </button>
+          <div className="mt-4 space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setConfirmando("realizada")} disabled={ocupado} className={claseBotonPrimario}>
+                Marcar como realizada
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmando("cancelada")}
+                disabled={ocupado}
+                className={`${claseBotonPeligro} px-6`}
+              >
+                Cancelar sesión
+              </button>
+            </div>
+            {asistenciaSinGuardar && (
+              <p className="text-xs font-semibold text-amber-800">Hay cambios de asistencia sin guardar.</p>
+            )}
           </div>
         )}
-        {sesion.estado === "cancelada" && <p className="mt-4 text-sm text-slate-500">Esta sesión fue cancelada y ya no se puede modificar.</p>}
+        {sesion.estado === "cancelada" && <p className="mt-4 text-sm text-slate-600">Esta sesión fue cancelada y ya no se puede modificar.</p>}
       </div>
 
       <DatosSesion
@@ -535,6 +631,7 @@ export default function SesionDetalle({ actor, sesionId }) {
         sesion={sesion}
         puedeGestionar={puedeGestionar}
         ocupado={ocupado}
+        onCambioAsistencia={manejarCambioAsistencia}
         onGuardar={(ids) => ejecutar(() => api(`${base}/asistencia`, { method: "PUT", body: { asistieron: ids } }), "Asistencia guardada.")}
         onAgregar={(nombre, cargo) => {
           if (!nombre || !cargo) {
@@ -543,9 +640,7 @@ export default function SesionDetalle({ actor, sesionId }) {
           }
           return ejecutar(() => api(`${base}/asistentes`, { method: "POST", body: { nombre, cargo } }), "Integrante agregado.");
         }}
-        onQuitar={(asistente) =>
-          ejecutar(() => api(`${base}/asistentes/${asistente.id}`, { method: "DELETE" }), `${asistente.nombre} ya no figura en la sesión.`)
-        }
+        onQuitar={(asistente) => setAsistentePorQuitar(asistente)}
       />
 
       <Acuerdos
@@ -553,16 +648,13 @@ export default function SesionDetalle({ actor, sesionId }) {
         puedeGestionar={puedeGestionar}
         ocupado={ocupado}
         protocolos={protocolos}
-        onCrear={(datos) => {
-          if (!datos.descripcion) {
-            aviso.error("Escribe la descripción del acuerdo");
-            return Promise.resolve(false);
-          }
-          return ejecutar(() => api(`${base}/acuerdos`, { method: "POST", body: datos }), "Acuerdo registrado.");
-        }}
+        onCrear={(datos) =>
+          ejecutar(() => api(`${base}/acuerdos`, { method: "POST", body: datos }), "Acuerdo registrado.")
+        }
         onCambiar={(acuerdoId, cambios) =>
           ejecutar(() => api(`${base}/acuerdos/${acuerdoId}`, { method: "PATCH", body: cambios }), "Acuerdo actualizado.")
         }
+        onSolicitarCancelar={(acuerdo) => setAcuerdoPorCancelar(acuerdo)}
       />
 
       <Minuta
@@ -579,20 +671,62 @@ export default function SesionDetalle({ actor, sesionId }) {
       <DialogoConfirmacion
         abierto={confirmando === "realizada"}
         titulo="¿Marcar la sesión como realizada?"
-        descripcion="Ya no podrás cambiar su fecha ni su tipo. Necesitas haber registrado al menos un asistente presente."
-        etiquetaConfirmar="Marcar como realizada"
+        descripcion={
+          asistenciaSinGuardar
+            ? "Tienes cambios de asistencia sin guardar. Al confirmar, primero se guardará la asistencia marcada y después se cerrará la sesión. Ya no podrás cambiar su fecha ni su tipo."
+            : "Ya no podrás cambiar su fecha ni su tipo. Necesitas haber registrado al menos un asistente presente."
+        }
+        etiquetaConfirmar={
+          asistenciaSinGuardar ? "Guardar asistencia y marcar como realizada" : "Marcar como realizada"
+        }
         cargando={ocupado}
-        onConfirmar={() => ejecutar(() => api(base, { method: "PATCH", body: { estado: "realizada" } }), "Sesión marcada como realizada.")}
+        onConfirmar={marcarComoRealizada}
         onCancelar={() => setConfirmando(null)}
       />
       <DialogoConfirmacion
         abierto={confirmando === "cancelada"}
         titulo="¿Cancelar la sesión?"
-        descripcion="Una sesión cancelada ya no se puede modificar ni recibe acuerdos."
+        descripcion="Si cancelas esta sesión, ya no se podrá modificar ni recibir acuerdos, asistencia ni minuta. Esta acción no se puede deshacer."
         etiquetaConfirmar="Cancelar sesión"
+        colorConfirmar="bg-red-700 hover:bg-red-800 shadow-md shadow-red-700/20"
         cargando={ocupado}
         onConfirmar={() => ejecutar(() => api(base, { method: "PATCH", body: { estado: "cancelada" } }), "Sesión cancelada.")}
         onCancelar={() => setConfirmando(null)}
+      />
+      <DialogoConfirmacion
+        abierto={Boolean(asistentePorQuitar)}
+        titulo={asistentePorQuitar ? `¿Quitar a ${asistentePorQuitar.nombre}?` : ""}
+        descripcion={
+          asistentePorQuitar?.usuario_id == null
+            ? "Este integrante no tiene cuenta y se heredaba automáticamente a las siguientes sesiones. Si lo quitas, ya no se copiará a futuras sesiones."
+            : "Dejará de figurar en la lista de integrantes de esta sesión."
+        }
+        etiquetaConfirmar="Quitar"
+        colorConfirmar="bg-red-700 hover:bg-red-800 shadow-md shadow-red-700/20"
+        cargando={ocupado}
+        onConfirmar={() =>
+          asistentePorQuitar &&
+          ejecutar(
+            () => api(`${base}/asistentes/${asistentePorQuitar.id}`, { method: "DELETE" }),
+            `${asistentePorQuitar.nombre} ya no figura en la sesión.`,
+          )
+        }
+        onCancelar={() => setAsistentePorQuitar(null)}
+      />
+      <DialogoConfirmacion
+        abierto={Boolean(acuerdoPorCancelar)}
+        titulo={acuerdoPorCancelar ? `¿Cancelar el acuerdo ${acuerdoPorCancelar.numero}?` : ""}
+        descripcion="El acuerdo no se borra del historial y puedes reabrirlo después cambiando su estado."
+        etiquetaConfirmar="Cancelar acuerdo"
+        cargando={ocupado}
+        onConfirmar={() =>
+          acuerdoPorCancelar &&
+          ejecutar(
+            () => api(`${base}/acuerdos/${acuerdoPorCancelar.id}`, { method: "PATCH", body: { estado: "cancelado" } }),
+            "Acuerdo cancelado.",
+          )
+        }
+        onCancelar={() => setAcuerdoPorCancelar(null)}
       />
     </div>
   );
