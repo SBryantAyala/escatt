@@ -7,7 +7,14 @@ import { useAviso } from "../../components/ui/Avisos";
 import { IconoCalendario } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { ROLES_GESTION, tieneRol } from "../../lib/roles";
-import { claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel, claseTarjeta } from "./estilos";
+import {
+  claseBotonPrimario,
+  claseBotonSecundario,
+  claseFoco,
+  claseInput,
+  claseLabel,
+  claseTarjeta,
+} from "./estilos";
 import {
   ESTADOS_ACUERDO,
   ESTADOS_SESION,
@@ -19,7 +26,7 @@ import {
 
 const PESTANAS = [
   { id: "sesiones", etiqueta: "Sesiones" },
-  { id: "acuerdos", etiqueta: "Acuerdos abiertos" },
+  { id: "acuerdos", etiqueta: "Acuerdos" },
 ];
 
 function FormularioConvocatoria({ onCancelar }) {
@@ -169,8 +176,25 @@ function FormularioConvocatoria({ onCancelar }) {
   );
 }
 
-function ListaSesiones({ sesiones }) {
-  if (sesiones.length === 0) return <p className="mt-6 text-sm text-slate-400">Todavía no hay sesiones registradas.</p>;
+function ListaSesiones({ sesiones, puedeGestionar, convocando, onConvocar }) {
+  if (sesiones.length === 0) {
+    if (!puedeGestionar) {
+      return <p className="mt-6 text-sm text-slate-600">Todavía no hay sesiones registradas.</p>;
+    }
+    return (
+      <div className={`mt-6 ${claseTarjeta} text-center`}>
+        <p className="text-sm font-semibold text-slate-800">Todavía no hay sesiones registradas.</p>
+        <p className="mt-1 text-sm text-slate-600">
+          Convoca la primera sesión para llevar el seguimiento de asistencia, acuerdos y minutas.
+        </p>
+        {!convocando && (
+          <button type="button" onClick={onConvocar} className={`mt-4 ${claseBotonPrimario}`}>
+            Convocar sesión
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <ul className="mt-6 space-y-3">
       {sesiones.map((s) => {
@@ -179,15 +203,15 @@ function ListaSesiones({ sesiones }) {
           <li key={s.id}>
             <Link
               to={`/panel/sesiones/${s.id}`}
-              className={`block ${claseTarjeta} transition hover:border-blue-300 hover:shadow-sm`}
+              className={`block ${claseTarjeta} outline-none transition hover:border-blue-300 hover:shadow-sm ${claseFoco}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-slate-800">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-semibold text-slate-800">
                     Sesión {TIPOS_SESION[s.tipo].toLowerCase()} · {formatearFechaHora(s.fecha_hora)}
                   </p>
-                  {s.lugar && <p className="mt-1 text-sm text-slate-600">{s.lugar}</p>}
-                  <p className="mt-1 text-xs text-slate-500">
+                  {s.lugar && <p className="mt-1 break-words text-sm text-slate-600">{s.lugar}</p>}
+                  <p className="mt-1 text-xs text-slate-600">
                     {s.estado === "realizada"
                       ? `${s.asistieron} de ${s.total_asistentes} integrantes presentes`
                       : `${s.total_asistentes} integrantes convocados`}
@@ -217,6 +241,7 @@ function ListaAcuerdos() {
   const [filtro, setFiltro] = useState("abiertos");
   const [acuerdos, setAcuerdos] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
+  const [intentos, setIntentos] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -230,12 +255,18 @@ function ListaAcuerdos() {
     return () => {
       vivo = false;
     };
-  }, [filtro]);
+  }, [filtro, intentos]);
 
   function cambiarFiltro(valor) {
     setAcuerdos(null);
     setErrorCarga(null);
     setFiltro(valor);
+  }
+
+  function reintentar() {
+    setAcuerdos(null);
+    setErrorCarga(null);
+    setIntentos((n) => n + 1);
   }
 
   return (
@@ -252,12 +283,26 @@ function ListaAcuerdos() {
       </label>
 
       {errorCarga && (
-        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          No se pudieron cargar los acuerdos. {errorCarga}
-        </p>
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          <p className="min-w-0 flex-1">No se pudieron cargar los acuerdos. {errorCarga}</p>
+          <button
+            type="button"
+            onClick={reintentar}
+            className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}
+          >
+            Reintentar
+          </button>
+        </div>
       )}
       {!acuerdos && !errorCarga && <Esqueleto className="mt-4 h-24 w-full" />}
-      {acuerdos && acuerdos.length === 0 && <p className="mt-4 text-sm text-slate-400">No hay acuerdos en este filtro.</p>}
+      {acuerdos && acuerdos.length === 0 && (
+        <p className="mt-4 text-sm text-slate-600">
+          {filtro === "abiertos" ? "No hay acuerdos abiertos." : "No hay acuerdos en este filtro."}
+        </p>
+      )}
       {acuerdos && acuerdos.length > 0 && (
         <ul className="mt-4 space-y-3">
           {acuerdos.map((a) => {
@@ -265,7 +310,7 @@ function ListaAcuerdos() {
             return (
               <li key={a.id} className={claseTarjeta}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <p className="min-w-0 whitespace-pre-line text-sm text-slate-800">
+                  <p className="min-w-0 flex-1 break-words whitespace-pre-line text-sm text-slate-800">
                     <span className="font-semibold">Acuerdo {a.numero}. </span>
                     {a.descripcion}
                   </p>
@@ -274,8 +319,11 @@ function ListaAcuerdos() {
                     <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
                   </div>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  <Link to={`/panel/sesiones/${a.sesion.id}`} className="font-semibold text-[#1878B6] hover:underline">
+                <p className="mt-2 break-words text-xs text-slate-600">
+                  <Link
+                    to={`/panel/sesiones/${a.sesion.id}`}
+                    className={`rounded font-semibold text-[#1878B6] hover:underline ${claseFoco}`}
+                  >
                     Sesión del {formatearFechaHora(a.sesion.fecha_hora)}
                   </Link>
                   {a.responsable && ` · Responsable: ${a.responsable}`}
@@ -299,6 +347,8 @@ export default function SesionesPage({ actor }) {
   const [convocando, setConvocando] = useState(false);
 
   const cargar = useCallback(() => {
+    setSesiones(null);
+    setErrorCarga(null);
     api("/api/sesiones")
       .then((datos) => setSesiones(Array.isArray(datos) ? datos : []))
       .catch((e) => setErrorCarga(e.message));
@@ -316,11 +366,11 @@ export default function SesionesPage({ actor }) {
             <IconoCalendario className="h-6 w-6" />
           </span>
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Sesiones de la CATT</h1>
-            <p className="mt-1 text-sm text-slate-500">Convocatorias, asistencia, acuerdos y minutas</p>
+            <h1 className="text-2xl font-bold text-slate-900">Sesiones CATT</h1>
+            <p className="mt-1 text-sm text-slate-600">Convocatorias, asistencia, acuerdos y minutas</p>
           </div>
         </div>
-        {puedeGestionar && !convocando && (
+        {puedeGestionar && !convocando && !(activa === "sesiones" && sesiones?.length === 0) && (
           <button type="button" onClick={() => setConvocando(true)} className={claseBotonPrimario}>
             Convocar sesión
           </button>
@@ -335,12 +385,29 @@ export default function SesionesPage({ actor }) {
           {activa === "sesiones" && (
             <>
               {errorCarga && (
-                <p role="alert" className="mt-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  No se pudieron cargar las sesiones. {errorCarga}
-                </p>
+                <div
+                  role="alert"
+                  className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                >
+                  <p className="min-w-0 flex-1">No se pudieron cargar las sesiones. {errorCarga}</p>
+                  <button
+                    type="button"
+                    onClick={cargar}
+                    className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}
+                  >
+                    Reintentar
+                  </button>
+                </div>
               )}
               {!sesiones && !errorCarga && <Esqueleto className="mt-6 h-24 w-full" />}
-              {sesiones && <ListaSesiones sesiones={sesiones} />}
+              {sesiones && (
+                <ListaSesiones
+                  sesiones={sesiones}
+                  puedeGestionar={puedeGestionar}
+                  convocando={convocando}
+                  onConvocar={() => setConvocando(true)}
+                />
+              )}
             </>
           )}
           {activa === "acuerdos" && <ListaAcuerdos />}
