@@ -41,6 +41,7 @@ export function SesionProvider({ children }) {
       // El resultado neto que nos importa (no hay sesión local) se logra igual.
     }
     localStorage.removeItem(TOKEN_KEY);
+    window.dispatchEvent(new Event("escatt:sesion-cerrada"));
     setUsuario(null);
   }, []);
 
