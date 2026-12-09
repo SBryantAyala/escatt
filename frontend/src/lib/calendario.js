@@ -308,3 +308,113 @@ export function formatearRango(inicio, fin) {
   }
   return `${a.dia} ${mesA} ${a.anio} al ${b.dia} ${mesB} ${b.anio}`;
 }
+
+// Etapa del calendario relevante para una tarjeta según el rol y el estado del
+// protocolo. Devuelve { etapa, texto, tipo } o null cuando no aplica mostrar
+// fecha límite.
+export function etapaRelevante({ rol, protocolo } = {}) {
+  const ronda = protocolo?.ronda ?? 1;
+
+  switch (rol) {
+    case "alumno":
+      if (!protocolo) {
+        return { etapa: "registro", texto: "Registro de protocolos", tipo: "ventana" };
+      }
+      if (protocolo.estado === "registrado" || (protocolo.estado === "en_evaluacion" && ronda === 1)) {
+        return { etapa: "evaluacion_1", texto: "Primera evaluación", tipo: "informativa" };
+      }
+      if (protocolo.estado === "no_aprobado" && ronda === 1) {
+        return {
+          etapa: "registro_reestructurados",
+          texto: "Fecha límite para reenviar tu protocolo",
+          tipo: "limite",
+        };
+      }
+      if (protocolo.estado === "en_evaluacion" && ronda === 2) {
+        return { etapa: "evaluacion_2", texto: "Segunda evaluación", tipo: "informativa" };
+      }
+      return null;
+
+    case "sinodal":
+      if (!protocolo || protocolo.estado !== "en_evaluacion" || protocolo.mi_evaluacion) {
+        return null;
+      }
+      if (ronda === 2) {
+        return { etapa: "evaluacion_2", texto: "Entrega tu evaluación", tipo: "limite" };
+      }
+      return { etapa: "evaluacion_1", texto: "Entrega tu evaluación", tipo: "limite" };
+
+    case "presidente":
+      if (
+        !protocolo ||
+        protocolo.estado !== "registrado" ||
+        (Array.isArray(protocolo.sinodales) && protocolo.sinodales.length > 0)
+      ) {
+        return null;
+      }
+      return { etapa: "asignacion_sinodales", texto: "Asigna sinodales", tipo: "limite" };
+
+    case "director":
+      if (!protocolo || protocolo.estado !== "no_aprobado" || ronda !== 1) {
+        return null;
+      }
+      return {
+        etapa: "registro_reestructurados",
+        texto: "El alumno debe reenviar",
+        tipo: "limite",
+      };
+
+    case "catt_ejecutivo":
+      return { etapa: "asignacion_sinodales", texto: "Asignación de sinodales", tipo: "ventana" };
+
+    default:
+      return null;
+  }
+}
+
+// Calcula si faltan 0, 1 o 2 días naturales hasta `fin` usando solo cadenas
+// YYYY-MM-DD y sumarDiasFecha (sin new Date("AAAA-MM-DD")).
+export function diasParaCierre(fin, hoy = hoyCatt()) {
+  if (!fin || !hoy) return null;
+  if (fin === hoy) return 0;
+  if (fin === sumarDiasFecha(hoy, 1)) return 1;
+  if (fin === sumarDiasFecha(hoy, 2)) return 2;
+  return null;
+}
+
+export function textoUrgenciaCierre(dias) {
+  if (dias === 0) return "vence hoy";
+  if (dias === 1) return "vence mañana";
+  if (dias === 2) return "vence en 2 días";
+  return null;
+}
+
+// Construye el mensaje de una línea y el estado ("proxima" | "en_curso" | "cerrada")
+// para una etapa del calendario. Nunca dice "bloqueado" ni "vencido".
+export function describirFechaLimite(textoBase, actividad, hoy = hoyCatt()) {
+  if (!textoBase || !actividad) return null;
+  const estado = estadoEtapa(actividad, hoy);
+  if (estado === "proxima") {
+    return {
+      estado,
+      urgente: false,
+      mensaje: `${textoBase}: inicia el ${formatearDiaCorto(actividad.inicio)}`,
+    };
+  }
+  if (estado === "cerrada") {
+    return {
+      estado,
+      urgente: false,
+      mensaje: `${textoBase}: la ventana cerró el ${formatearDiaCorto(actividad.fin)}`,
+    };
+  }
+  const dias = diasParaCierre(actividad.fin, hoy);
+  const urgencia = textoUrgenciaCierre(dias);
+  return {
+    estado,
+    urgente: Boolean(urgencia),
+    mensaje: urgencia
+      ? `${textoBase}: hasta el ${formatearDiaCorto(actividad.fin)} (${urgencia})`
+      : `${textoBase}: hasta el ${formatearDiaCorto(actividad.fin)}`,
+  };
+}
