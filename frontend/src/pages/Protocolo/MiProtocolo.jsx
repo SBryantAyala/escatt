@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -127,6 +128,9 @@ function QueSigue({ protocolo, soyResponsable, estadoElegibilidad }) {
           Qué sigue
         </h3>
         <p className="mt-1 text-base font-semibold text-slate-900">{paso.texto}</p>
+        {protocolo && (
+          <FechaLimiteEtapa periodo={protocolo.periodo} rol="alumno" protocolo={protocolo} className="mt-2" />
+        )}
       </div>
       {paso.accion && (
         <button type="button" onClick={() => irA(paso.accion.destino)} className={claseBotonPrimario}>
@@ -516,7 +520,10 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
                 {AVISO_TITULO_PENDIENTE}
               </p>
             ) : (
-              <FormularioReenvio protocolo={actual} onReenviado={() => (onReenviado ? onReenviado() : cargar())} />
+              <>
+                <FechaLimiteEtapa periodo={actual.periodo} rol="alumno" protocolo={actual} className="mt-3" />
+                <FormularioReenvio protocolo={actual} onReenviado={() => (onReenviado ? onReenviado() : cargar())} />
+              </>
             )}
           </div>
         )}
