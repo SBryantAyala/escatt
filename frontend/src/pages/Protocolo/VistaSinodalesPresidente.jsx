@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -104,6 +105,8 @@ function TarjetaProtocolo({ protocolo, miembros, onGuardado }) {
           <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
         </div>
       </div>
+
+      <FechaLimiteEtapa periodo={protocolo.periodo} rol="presidente" protocolo={protocolo} className="mt-2.5" />
 
       {resumen && (
         <details className="group/resumen mt-3 text-sm text-slate-700">
