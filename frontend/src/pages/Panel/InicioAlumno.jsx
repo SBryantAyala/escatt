@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import BienvenidaPanel from "../../components/ui/BienvenidaPanel";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -165,6 +166,7 @@ export default function InicioAlumno({ usuario }) {
                   {infoProtocolo.progreso && (
                     <p className="mt-1 text-xs font-medium text-slate-600">{infoProtocolo.progreso}</p>
                   )}
+                  <FechaLimiteEtapa periodo={protocolo.periodo} rol="alumno" protocolo={protocolo} className="mt-2" />
                   {esEquipo && !soyResponsable && (
                     <p className="mt-2 text-xs text-slate-600">
                       <span className="font-semibold">Responsable del equipo: </span>
@@ -232,6 +234,9 @@ export default function InicioAlumno({ usuario }) {
                   <p className="mt-2 text-xs text-slate-600">
                     Periodo {ultimo.periodo} · Enviado el {formatearFecha(ultimo.creado_en)}
                   </p>
+                  {ultimo.estado === "elegible" && (
+                    <FechaLimiteEtapa periodo={ultimo.periodo} rol="alumno" protocolo={null} className="mt-2" />
+                  )}
                   {ultimo.estado === "no_elegible" && ultimo.motivo && (
                     <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
                       <span className="font-semibold">Motivo: </span>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
@@ -138,6 +139,7 @@ export default function VistaTurnar({ onContar }) {
 
   const sinTurnar = protocolos?.filter((p) => !p.academia) ?? [];
   const corregibles = protocolos?.filter((p) => p.academia && p.sinodales.length === 0) ?? [];
+  const periodoReferencia = sinTurnar[0]?.periodo ?? corregibles[0]?.periodo ?? null;
 
   return (
     <div className="min-w-0">
@@ -172,6 +174,7 @@ export default function VistaTurnar({ onContar }) {
 
       {protocolos && (
         <>
+          <FechaLimiteEtapa periodo={periodoReferencia} rol="catt_ejecutivo" protocolo={null} className="mt-4" />
           <h3 className="mt-6 text-base font-bold text-slate-800">Sin turnar ({sinTurnar.length})</h3>
           {sinTurnar.length === 0 ? (
             <p className="mt-2 text-sm text-slate-600">No hay protocolos esperando Academia.</p>

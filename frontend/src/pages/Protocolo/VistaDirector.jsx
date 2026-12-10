@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { IconoDocumento } from "../../components/iconos";
@@ -186,6 +187,8 @@ export default function VistaDirector({ encabezado = true, activo = true, onCarg
                     <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
                   </div>
                 </div>
+
+                <FechaLimiteEtapa periodo={p.periodo} rol="director" protocolo={p} className="mt-2.5" />
 
                 {p.estado === "en_evaluacion" && totalSinodales > 0 && (
                   <p className="mt-2 text-xs font-medium text-slate-600">

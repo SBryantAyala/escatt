@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import BienvenidaPanel from "../../components/ui/BienvenidaPanel";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -78,6 +79,9 @@ function Pendientes({ porEvaluar, dirigidos, turnados, esPresidente }) {
   const asignados = porEvaluar.datos;
   const pendientes = asignados.filter((p) => !p.mi_evaluacion && p.estado === "en_evaluacion");
   const alertasDirigidos = (dirigidos.datos ?? []).filter((p) => p.estado === "no_aprobado" || p.estado === "baja");
+  const protocoloEsperandoSinodales = esPresidente
+    ? (turnados.datos ?? []).find((p) => p.estado === "registrado") ?? null
+    : null;
   const esperanSinodales = esPresidente ? (turnados.datos ?? []).filter((p) => p.estado === "registrado").length : 0;
 
   if (pendientes.length === 0 && alertasDirigidos.length === 0 && esperanSinodales === 0) {
@@ -120,6 +124,14 @@ function Pendientes({ porEvaluar, dirigidos, turnados, esPresidente }) {
                   ? "Asigna tres sinodales para iniciar su evaluación."
                   : "Asigna tres sinodales a cada protocolo para iniciar su evaluación."}
               </p>
+              {protocoloEsperandoSinodales && (
+                <FechaLimiteEtapa
+                  periodo={protocoloEsperandoSinodales.periodo}
+                  rol="presidente"
+                  protocolo={protocoloEsperandoSinodales}
+                  className="mt-1.5"
+                />
+              )}
             </div>
           </div>
           <Link
@@ -148,6 +160,7 @@ function Pendientes({ porEvaluar, dirigidos, turnados, esPresidente }) {
                     Eres sinodal · {p.sinodales.filter((s) => s.evaluo).length} de {p.sinodales.length} evaluaciones
                     entregadas
                   </p>
+                  <FechaLimiteEtapa periodo={p.periodo} rol="sinodal" protocolo={p} className="mt-1.5" />
                 </div>
               </div>
               <Link
@@ -189,6 +202,7 @@ function Pendientes({ porEvaluar, dirigidos, turnados, esPresidente }) {
                         ? "Eres director · Tu alumno debe corregir y reenviar el protocolo."
                         : "Eres director · El protocolo causó baja; orienta a tu alumno sobre los pasos con la CATT."}
                     </p>
+                    <FechaLimiteEtapa periodo={p.periodo} rol="director" protocolo={p} className="mt-1.5" />
                   </div>
                 </div>
                 <Link

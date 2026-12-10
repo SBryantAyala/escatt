@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
@@ -241,6 +242,8 @@ export default function VistaSinodal({ encabezado = true, activo = true, onCarga
             <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
           </div>
         </div>
+
+        <FechaLimiteEtapa periodo={p.periodo} rol="sinodal" protocolo={p} className="mt-2.5" />
 
         {p.resumen && (
           <details className="group/resumen mt-3 text-sm text-slate-700">

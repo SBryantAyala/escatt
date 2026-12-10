@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import { useAviso } from "../../components/ui/Avisos";
@@ -20,6 +21,7 @@ export default function RegistroProtocolo({ onRegistrado }) {
   const aviso = useAviso();
   const [vigente, setVigente] = useState(false);
   const [elegible, setElegible] = useState(false);
+  const [periodoElegibilidad, setPeriodoElegibilidad] = useState(null);
   const [docentes, setDocentes] = useState([]);
   const [externos, setExternos] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -51,6 +53,7 @@ export default function RegistroProtocolo({ onRegistrado }) {
       const esElegible = Array.isArray(elegibilidad) && elegibilidad[0]?.estado === "elegible";
       setVigente(tieneVigente);
       setElegible(esElegible);
+      setPeriodoElegibilidad(Array.isArray(elegibilidad) ? (elegibilidad[0]?.periodo ?? null) : null);
       if (!tieneVigente && esElegible) {
         const [candidatos, catalogo] = await Promise.all([
           api("/api/protocolos/candidatos-director"),
@@ -174,6 +177,8 @@ export default function RegistroProtocolo({ onRegistrado }) {
           <p className="mt-1 text-sm text-slate-500">Registra tu protocolo de Trabajo Terminal con sus directores</p>
         </div>
       </div>
+
+      <FechaLimiteEtapa periodo={periodoElegibilidad} rol="alumno" protocolo={null} className="mt-4" />
 
       {!elegible ? (
         <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
