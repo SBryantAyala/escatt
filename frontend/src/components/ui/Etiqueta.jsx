@@ -5,7 +5,7 @@ const VARIANTES = {
   alerta: "bg-amber-50 text-amber-700 ring-amber-200",
   peligro: "bg-red-50 text-red-700 ring-red-200",
   info: "bg-[#4FB3E8]/15 text-[#0F5C8C] ring-[#4FB3E8]/30",
-  neutro: "bg-slate-100 text-slate-500 ring-slate-200",
+  neutro: "bg-slate-100 text-slate-700 ring-slate-200",
 };
 
 // `style` es opcional: para etiquetas con un color propio (p. ej. el color de
