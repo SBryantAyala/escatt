@@ -73,3 +73,26 @@ PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas n
 | `frontend/e2e/hu23.mjs` | «Qué sigue» y línea de avance en cada caso, compañero en solo lectura (sin registro ni cambio de título), responsable (cambio de título pendiente, error en línea, confirmación, reenvío, versiones y descarga), sinodal en la 2ª evaluación, baja sin formularios de cambio y 390 px sin scroll horizontal. |
 
 Ambas suites borran los archivos que suben a `backend/uploads`.
+
+## Módulo 3: alta del TT inscrito (73 verificaciones)
+
+Misma base, API y variables que las anteriores. Modifica los datos: reinicia la
+base y vuelve a correr los dos seeds antes de la corrida.
+
+```bash
+cd backend
+node pruebas/trabajos-terminales.mjs                       # todas las secciones
+SECCIONES=AB node pruebas/trabajos-terminales.mjs          # solo algunas
+```
+
+| Sección | Qué prueba |
+|---|---|
+| A | permisos del alta y de las consultas (401 y 403 por rol; no deja filas) |
+| B | validaciones (400 y 404) |
+| C | protocolos registrado, en evaluación, no aprobado, baja y ronda 2: 409 sin dejar fila |
+| D | alta feliz: etapa, estado y periodo por defecto, equipo, director y sinodales heredados, bitácora, el protocolo no cambia |
+| E | duplicados: segundo alta, otra etapa y TTR con un TT activo (409) |
+| F | periodo indicado (literal), equipo de 3 y bloqueo por un integrante con TT activo en otro protocolo |
+| G | «mi TT»: responsable y compañeros ven el del equipo, alumno sin TT recibe `[]`, otros roles 403 |
+| H | listado de la CATT (incluye consulta), orden, filtros por periodo y etapa, combinados, 403 |
+| I | tres altas simultáneas del mismo protocolo: solo una procede |
