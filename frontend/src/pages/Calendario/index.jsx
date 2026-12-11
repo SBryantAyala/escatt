@@ -31,7 +31,7 @@ import FormularioBorrador from "./FormularioBorrador";
 const BADGE_ESTADO = {
   en_curso: { texto: "En curso", variante: "info", extra: "font-semibold" },
   proxima: { texto: "Próxima", variante: "alerta", extra: "font-semibold" },
-  cerrada: { texto: "Cerrada", variante: "neutro", extra: "!text-slate-700" },
+  cerrada: { texto: "Cerrada", variante: "neutro", extra: "" },
 };
 
 const claseInputPeriodo = `min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-500 hover:border-sky-400 focus:border-[#1878B6] ${claseFoco}`;

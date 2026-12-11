@@ -123,6 +123,8 @@ if (SEC.includes("F")) {
   const fichaSinodal = porEvaluar.datos.find((p) => p.id === P4);
   const rondaUno = roberto.get(P4);
   const academia = rondaUno?.academia;
+  const periodoBase = (await q("SELECT periodo FROM protocolos WHERE id = $1", [P4]))[0].periodo;
+  verificar("el protocolo dirigido trae su periodo, igual al de la base", Boolean(periodoBase) && rondaUno?.periodo === periodoBase, String(rondaUno?.periodo));
   verificar("resumen vigente igual al de por-evaluar", Boolean(rondaUno?.resumen) && rondaUno.resumen === fichaSinodal?.resumen);
   verificar("Academia asignada con id y nombre", academia?.id === fichaSinodal?.academia?.id &&
     academia?.nombre === "Academia de Ciencias de la Computación" && Object.keys(academia).length === 2);

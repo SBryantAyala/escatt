@@ -320,7 +320,7 @@ router.get(
     }
 
     const { rows } = await pool.query(
-      `SELECT p.id, p.titulo, p.resumen, p.estado, p.ronda, p.creado_en,
+      `SELECT p.id, p.titulo, p.resumen, p.periodo, p.estado, p.ronda, p.creado_en,
               a.boleta, ${sqlCarreraVisible("a")} AS carrera,
               u.nombre, u.apellido_paterno, u.apellido_materno,
               ac.id AS academia_id, ac.nombre AS academia_nombre,
@@ -351,6 +351,7 @@ router.get(
         rows.map((r) => ({
           id: r.id,
           titulo: r.titulo,
+          periodo: r.periodo,
           estado: r.estado,
           ronda: r.ronda,
           creado_en: r.creado_en,

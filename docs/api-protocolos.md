@@ -379,7 +379,8 @@ Documento de una versión (HU-23), mismos permisos.
 
 ### `GET /api/protocolos/dirigidos` (HU-25)
 Protocolos donde la persona es director. Cada uno trae `alumno` (el
-responsable), `integrantes` (todo el equipo), `ronda`, `versiones` y
+responsable), `integrantes` (todo el equipo), `periodo` (el mismo valor que
+`periodo` en las demás fichas, p. ej. `"2026-2"`), `ronda`, `versiones` y
 `observaciones_anteriores`.
 
 ## Esquema (para HU-21, HU-22, HU-24)

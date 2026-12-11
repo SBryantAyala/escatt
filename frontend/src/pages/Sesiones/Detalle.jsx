@@ -758,6 +758,7 @@ export default function SesionDetalle({ actor, sesionId }) {
         titulo="¿Cancelar la sesión?"
         descripcion="Si cancelas esta sesión, ya no se podrá modificar ni recibir acuerdos, asistencia ni minuta. Esta acción no se puede deshacer."
         etiquetaConfirmar="Cancelar sesión"
+        etiquetaCerrar="Volver"
         colorConfirmar="bg-red-700 hover:bg-red-800 shadow-md shadow-red-700/20"
         cargando={ocupado}
         onConfirmar={() => ejecutar(() => api(base, { method: "PATCH", body: { estado: "cancelada" } }), "Sesión cancelada.")}
@@ -788,6 +789,7 @@ export default function SesionDetalle({ actor, sesionId }) {
         titulo={acuerdoPorCancelar ? `¿Cancelar el acuerdo ${acuerdoPorCancelar.numero}?` : ""}
         descripcion="El acuerdo no se borra del historial y puedes reabrirlo después cambiando su estado."
         etiquetaConfirmar="Cancelar acuerdo"
+        etiquetaCerrar="Volver"
         cargando={ocupado}
         onConfirmar={() =>
           acuerdoPorCancelar &&
