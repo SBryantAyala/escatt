@@ -195,7 +195,7 @@ check(
   (await page.getByRole("dialog").getByText(/no se borra/i).count()) === 1,
   "(e) cancelar acuerdo pide confirmación y aclara que no se borra y puede reabrirse",
 );
-await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Volver", exact: true }).click();
 check(
   (await selectEstado.inputValue()) === "pendiente" &&
     sql(`SELECT estado FROM acuerdos_catt WHERE sesion_id=${sesionId} AND numero=1`) === "pendiente",

@@ -8,6 +8,9 @@ const SELECTOR_FOCOSABLES =
 //   "simple"    confirmar o cancelar.
 //   "escribir"  el botón se habilita solo al escribir `textoEsperado` tal cual.
 //   "bloqueado" no permite confirmar; muestra `motivoBloqueo` y solo deja cerrar.
+// `etiquetaCerrar` cambia el texto del botón que cierra sin confirmar (por
+// defecto "Cancelar", o "Cerrar" en el nivel bloqueado): úsala cuando la acción
+// que se confirma ya se llama "Cancelar ..." y los dos botones chocarían.
 // Foco atrapado dentro del diálogo, Escape cierra, y al cerrar el foco vuelve
 // al elemento que lo abrió (normalmente el botón que lo disparó).
 export default function DialogoConfirmacion({
@@ -16,6 +19,7 @@ export default function DialogoConfirmacion({
   titulo,
   descripcion,
   etiquetaConfirmar = "Confirmar",
+  etiquetaCerrar,
   textoEsperado,
   motivoBloqueo,
   detalle,
@@ -119,7 +123,7 @@ export default function DialogoConfirmacion({
             disabled={cargando}
             className="min-h-11 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
           >
-            {nivel === "bloqueado" ? "Cerrar" : "Cancelar"}
+            {etiquetaCerrar ?? (nivel === "bloqueado" ? "Cerrar" : "Cancelar")}
           </button>
           {nivel !== "bloqueado" && (
             <button
