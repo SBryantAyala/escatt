@@ -106,7 +106,7 @@ const listaDeIds = (valor) =>
 // frontend puede reemplazar una fila con la respuesta de cualquier escritura.
 // Directores del protocolo: los docentes primero (por apellido) y el externo,
 // si hay, al final. Así el externo nunca aparece como primer director.
-const SQL_DIRECTORES = `(SELECT json_agg(
+export const SQL_DIRECTORES = `(SELECT json_agg(
             CASE WHEN d.externo_id IS NULL
               THEN json_build_object(
                      'id', d.docente_id, 'externo_id', NULL::int, 'externo', false,
