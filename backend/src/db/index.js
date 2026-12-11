@@ -864,6 +864,29 @@ async function migrarCalendario(client) {
   `);
 }
 
+// Módulo 3 (Cursado de TT): un TT inscrito nace de un protocolo aprobado. El
+// equipo, los directores y los sinodales no se copian: se leen del protocolo,
+// así el cambio de director (HU-24) se refleja sin sincronizar nada.
+async function migrarTrabajosTerminales(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS trabajos_terminales (
+      id           SERIAL      PRIMARY KEY,
+      protocolo_id INTEGER     NOT NULL REFERENCES protocolos(id) ON DELETE CASCADE,
+      etapa        TEXT        NOT NULL CHECK (etapa IN ('TT-I', 'TT-II', 'TTR')),
+      periodo      TEXT        NOT NULL,
+      estado       TEXT        NOT NULL DEFAULT 'inscrito' CHECK (estado IN ('inscrito')),
+      alta_por     INTEGER     REFERENCES usuarios(id) ON DELETE SET NULL,
+      alta_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+      -- Un protocolo tiene como máximo un TT por etapa; también sirve de
+      -- índice por protocolo_id.
+      UNIQUE (protocolo_id, etapa)
+    );
+
+    CREATE INDEX IF NOT EXISTS trabajos_terminales_periodo_etapa_idx
+      ON trabajos_terminales (periodo, etapa);
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -883,6 +906,7 @@ async function initDb() {
     await migrarPadronBoletas(client);
     await migrarReenvioProtocolo(client);
     await migrarCalendario(client);
+    await migrarTrabajosTerminales(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",
