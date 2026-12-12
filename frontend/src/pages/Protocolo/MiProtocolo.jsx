@@ -10,7 +10,7 @@ import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { integrantesDe } from "../../lib/integrantes";
 import { ETIQUETA_SEGUNDA_EVALUACION } from "./estados";
 import Integrantes from "./Integrantes";
-import { claseArchivo, claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel } from "./estilos";
+import { claseArchivo, claseBotonPrimario, claseBotonSecundario, claseFoco, claseInput, claseLabel } from "./estilos";
 import { ObservacionesAnteriores, Versiones } from "./Rondas";
 
 // Pantalla del alumno: su protocolo, qué sigue y, si no fue aprobado en la
@@ -60,7 +60,6 @@ const MAX_RESUMEN = 5000;
 const AVISO_TITULO_PENDIENTE =
   "Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar.";
 const TAMANO_MAXIMO = 10 * 1024 * 1024;
-const claseFoco = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
 // Lleva la vista a una sección y le pasa el foco (los encabezados destino
 // tienen tabIndex={-1}).
@@ -100,13 +99,8 @@ function siguientePaso(protocolo, soyResponsable, estadoElegibilidad) {
     case "aprobado":
       return { texto: "Tu protocolo fue aprobado." };
     case "no_aprobado":
-      if (protocolo.ronda !== 1) return null;
-      return soyResponsable
-        ? {
-            texto: "Corrige y reenvía tu protocolo.",
-            accion: { etiqueta: "Ir a la corrección", destino: `corregir-${protocolo.id}` },
-          }
-        : { texto: `Esperando a que ${protocolo.alumno.nombre} corrija y reenvíe.` };
+      if (protocolo.ronda !== 1 || soyResponsable) return null;
+      return { texto: `Esperando a que ${protocolo.alumno.nombre} corrija y reenvíe.` };
     case "baja":
       return { texto: "Tu protocolo causó baja. Consulta con la CATT los siguientes pasos." };
     default:
@@ -173,10 +167,10 @@ function pasosDe(p) {
   }));
 }
 
-function LineaAvance({ protocolo }) {
+function LineaAvance({ protocolo, className = "mt-4" }) {
   const pasos = pasosDe(protocolo);
   return (
-    <ol aria-label="Avance del protocolo" className="mt-4 flex flex-wrap items-center gap-2 text-sm sm:gap-x-1.5">
+    <ol aria-label="Avance del protocolo" className={`${className} flex flex-wrap items-center gap-2 text-sm sm:gap-x-1.5`}>
       {pasos.map(({ nombre, estado }, i) => (
         <li
           key={nombre}
@@ -261,12 +255,17 @@ function FormularioReenvio({ protocolo, onReenviado }) {
     }
   }
 
+  const ayudaResumenId = `${idBase}-ayuda-resumen`;
+
   return (
-    <form onSubmit={revisar} noValidate className="mt-4 space-y-4">
+    <form onSubmit={revisar} noValidate className="mt-3 space-y-3.5">
       <div>
         <label htmlFor={`${idBase}-resumen`} className={claseLabel}>
           Resumen u objetivo corregido
         </label>
+        <p id={ayudaResumenId} className="mb-1.5 text-sm text-slate-600">
+          Mostramos el resumen de tu versión anterior; edítalo aquí para atender las observaciones.
+        </p>
         <textarea
           id={`${idBase}-resumen`}
           value={resumen}
@@ -274,10 +273,10 @@ function FormularioReenvio({ protocolo, onReenviado }) {
             setError(null);
             setResumen(e.target.value);
           }}
-          rows={5}
+          rows={4}
           maxLength={MAX_RESUMEN}
           disabled={enviando}
-          aria-describedby={error ? `${idBase}-error` : undefined}
+          aria-describedby={error ? `${ayudaResumenId} ${idBase}-error` : ayudaResumenId}
           className={claseInput}
         />
       </div>
@@ -307,7 +306,7 @@ function FormularioReenvio({ protocolo, onReenviado }) {
           {error}
         </p>
       )}
-      <button type="submit" disabled={enviando} className={`${claseBotonPrimario} ${claseFoco}`}>
+      <button type="submit" disabled={enviando} className={claseBotonPrimario}>
         Reenviar protocolo
       </button>
 
@@ -329,19 +328,86 @@ const DICTAMEN = {
   no_aprobado: "No aprobado",
 };
 
-function EncabezadoMiProtocolo() {
+function EncabezadoMiProtocolo({ compacto = false }) {
   return (
     <div className="flex items-center gap-3">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#1878B6]">
         <IconoDocumento className="h-6 w-6" />
       </span>
-      <div>
+      <div className="min-w-0">
         <h2 id="mi-protocolo" className="text-2xl font-bold text-slate-900">
           Mi protocolo
         </h2>
-        <p className="mt-1 text-sm text-slate-600">Estado y dictamen de tu protocolo de Trabajo Terminal</p>
+        {!compacto && (
+          <p className="mt-1 text-sm text-slate-600">Estado y dictamen de tu protocolo de Trabajo Terminal</p>
+        )}
       </div>
     </div>
+  );
+}
+
+function DetallesProtocolo({
+  protocolo,
+  equipo,
+  responsable,
+  soyResponsable,
+  puedeSalir,
+  onPedirSalir,
+  mostrarLineaAvance = false,
+}) {
+  return (
+    <details className="group mt-5 rounded-xl border border-slate-200 bg-slate-50/70">
+      <summary
+        className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden ${claseFoco}`}
+      >
+        <span>Detalles del protocolo</span>
+        <span aria-hidden="true" className="text-slate-600 transition group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="space-y-4 border-t border-slate-200 px-4 py-4 text-sm text-slate-700">
+        <div>
+          <p className="font-semibold text-slate-900">Academia y dirección</p>
+          <p className="mt-1 text-slate-700">
+            {protocolo.academia ? protocolo.academia.nombre : "Aún sin Academia asignada"}
+          </p>
+          {protocolo.directores.length > 0 && (
+            <p className="mt-1 text-slate-700">
+              <span className="font-semibold text-slate-800">{etiquetaDirectores(protocolo.directores)} </span>
+              {protocolo.directores.map(nombreDirector).join(" · ")}
+            </p>
+          )}
+        </div>
+
+        {mostrarLineaAvance && (
+          <div>
+            <p className="font-semibold text-slate-900">Avance</p>
+            <LineaAvance protocolo={protocolo} className="mt-2" />
+          </div>
+        )}
+
+        {equipo.length > 1 && (
+          <div>
+            <p className="font-semibold text-slate-900">Equipo ({equipo.length} alumnos)</p>
+            <Integrantes protocolo={protocolo} className="mt-1.5" />
+            <p className="mt-1.5 text-sm text-slate-700">
+              {soyResponsable
+                ? "Eres el responsable: registras el protocolo y envías las solicitudes del equipo."
+                : `${responsable.nombre} es responsable del equipo y quien envía las solicitudes.`}
+            </p>
+            {puedeSalir && (
+              <button
+                type="button"
+                onClick={onPedirSalir}
+                className={`mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-red-700 underline-offset-2 hover:underline ${claseFoco}`}
+              >
+                Salirme del equipo
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -423,6 +489,109 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
     } finally {
       setSaliendo(false);
     }
+  }
+
+  if (corregible) {
+    const observacionesCorreccion = actual.observaciones.filter((o) => o.dictamen === "no_aprobado");
+    return (
+      <section aria-labelledby="mi-protocolo" className="min-w-0">
+        <EncabezadoMiProtocolo compacto={soyResponsable} />
+        {!soyResponsable && <QueSigue protocolo={actual} soyResponsable={false} />}
+
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className="min-w-0 text-lg font-bold text-slate-900">{actual.titulo}</p>
+            <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+          </div>
+
+          {soyResponsable && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-base font-bold text-amber-950">Tu protocolo necesita correcciones</p>
+              <p className="mt-1 text-sm font-medium text-amber-900">{AVISO_BAJA}</p>
+              <FechaLimiteEtapa periodo={actual.periodo} rol="alumno" protocolo={actual} className="mt-2" />
+            </div>
+          )}
+
+          {soyResponsable ? (
+            <div className="mt-5 grid gap-5 lg:grid-cols-2 lg:items-start">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">Lo que debes corregir</h3>
+                {observacionesCorreccion.length > 0 ? (
+                  <ul className="mt-3 space-y-3">
+                    {observacionesCorreccion.map((o, i) => (
+                      <li key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        <p className="text-sm font-semibold text-slate-900">{o.sinodal}</p>
+                        <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-slate-800">
+                          {o.observaciones}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-700">No hay observaciones registradas.</p>
+                )}
+              </div>
+
+              <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+                <h3 id={`corregir-${actual.id}`} tabIndex={-1} className={`text-base font-bold text-slate-900 ${claseFoco}`}>
+                  Corrige y reenvía tu protocolo
+                </h3>
+                {tituloPendiente ? (
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm font-medium text-amber-900"
+                  >
+                    {AVISO_TITULO_PENDIENTE}
+                  </p>
+                ) : (
+                  <FormularioReenvio protocolo={actual} onReenviado={() => (onReenviado ? onReenviado() : cargar())} />
+                )}
+              </div>
+            </div>
+          ) : (
+            observacionesCorreccion.length > 0 && (
+              <div className="mt-4">
+                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
+                  Observaciones para la corrección del equipo
+                </h3>
+                <ul className="mt-3 space-y-3">
+                  {observacionesCorreccion.map((o, i) => (
+                    <li key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                      <p className="text-sm font-semibold text-slate-900">{o.sinodal}</p>
+                      <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-slate-800">
+                        {o.observaciones}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          )}
+
+          <DetallesProtocolo
+            protocolo={actual}
+            equipo={equipo}
+            responsable={responsable}
+            soyResponsable={soyResponsable}
+            puedeSalir={puedeSalir}
+            onPedirSalir={() => setConfirmarSalir(true)}
+            mostrarLineaAvance
+          />
+        </div>
+
+        <DialogoConfirmacion
+          abierto={confirmarSalir}
+          nivel="simple"
+          titulo="Salirme del equipo"
+          descripcion={`Dejarás de ser integrante de "${actual.titulo}". No podrás volver a este equipo.`}
+          etiquetaConfirmar="Salirme del equipo"
+          colorConfirmar="bg-red-600 hover:bg-red-700"
+          cargando={saliendo}
+          onConfirmar={salirDelEquipo}
+          onCancelar={() => !saliendo && setConfirmarSalir(false)}
+        />
+      </section>
+    );
   }
 
   return (

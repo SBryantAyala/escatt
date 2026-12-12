@@ -9,7 +9,7 @@ export default function Integrantes({ protocolo, conBoleta = true, className = "
   const varios = equipo.length > 1;
 
   return (
-    <ul className={`space-y-1 text-sm text-slate-600 ${className}`} aria-label={varios ? "Integrantes del equipo" : undefined}>
+    <ul className={`space-y-1 text-sm text-slate-700 ${className}`} aria-label={varios ? "Integrantes del equipo" : undefined}>
       {equipo.map((i) => (
         <li key={i.id} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span>

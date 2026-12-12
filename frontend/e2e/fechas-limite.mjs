@@ -224,9 +224,9 @@ try {
     const esperado = `Fecha límite para reenviar tu protocolo: hasta el ${formatearDiaCorto(sumarDiasFecha(hoy, 2))} (vence en 2 días)`;
     await page.getByText(esperado).first().waitFor();
     check(
-      (await page.getByText(esperado).count()) === 2 &&
-        (await page.getByText("Revisa las observaciones de tus sinodales.").count()) >= 1,
-      "(a) alumno para reenviar ve la fecha límite junto a Qué sigue y arriba del formulario de reenvío",
+      (await page.getByText(esperado).count()) === 1 &&
+        (await page.getByText("Revisa las observaciones de tus sinodales.").count()) === 1,
+      "(a) alumno para reenviar ve la fecha límite una sola vez en el aviso de corrección",
     );
     await page.screenshot({ path: `${DIR}/shots/fl-alumno-reenvio-1280.png`, fullPage: true });
     await ctx.close();

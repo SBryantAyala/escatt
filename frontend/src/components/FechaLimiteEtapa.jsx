@@ -26,13 +26,13 @@ export default function FechaLimiteEtapa({ periodo, rol, protocolo = null, class
         : "text-slate-600";
 
   return (
-    <div className={`min-w-0 text-xs sm:text-sm ${tono} ${className}`}>
+    <div className={`min-w-0 text-sm ${tono} ${className}`}>
       <p className="flex items-start gap-1.5 font-medium leading-snug">
         <IconoCalendario className="mt-0.5 h-4 w-4 shrink-0" />
         <span className="min-w-0 break-words">{info.mensaje}</span>
       </p>
       {actividad.nota && (
-        <p className="mt-0.5 break-words pl-[22px] text-xs text-slate-600">{actividad.nota}</p>
+        <p className="mt-0.5 break-words pl-[22px] text-sm text-slate-600">{actividad.nota}</p>
       )}
     </div>
   );

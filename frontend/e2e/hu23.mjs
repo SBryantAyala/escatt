@@ -68,9 +68,8 @@ const solicitud = sql(
 await page.goto(`${BASE}/panel/protocolo`);
 await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).waitFor();
 await page.getByText("Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar.").waitFor();
-check(await queSigue(page).getByText("Corrige y reenvía tu protocolo.").count() === 1, "«Qué sigue» pide corregir y reenviar");
-await queSigue(page).getByRole("button", { name: "Ir a la corrección" }).click();
-check(await page.evaluate(() => document.activeElement?.id) === `corregir-${P6}`, "«Ir a la corrección» lleva el foco a la corrección");
+check(await queSigue(page).count() === 0 && await page.getByRole("button", { name: "Ir a la corrección" }).count() === 0, "en no aprobado se omite «Qué sigue» y el botón «Ir a la corrección»");
+check(await page.getByText("Tu protocolo necesita correcciones").count() === 1, "muestra el aviso único de correcciones en la tarjeta");
 check(await page.locator(`#reenvio-${P6}-resumen`).count() === 0, "con un cambio de título pendiente explica por qué no puede reenviar y no muestra el formulario");
 sql(`DELETE FROM solicitudes_cambio_titulo WHERE id = ${solicitud}`);
 await page.reload();
