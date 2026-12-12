@@ -126,3 +126,41 @@ export function IconoCalendario({ className = "h-5 w-5" }) {
     </svg>
   );
 }
+
+export function IconoAlerta({ className = "h-5 w-5" }) {
+  return (
+    <svg {...COMUN} className={className}>
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+    </svg>
+  );
+}
+
+export function IconoEditar({ className = "h-5 w-5" }) {
+  return (
+    <svg {...COMUN} className={className}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+export function IconoCandado({ className = "h-5 w-5" }) {
+  return (
+    <svg {...COMUN} className={className}>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+export function IconoSubir({ className = "h-5 w-5" }) {
+  return (
+    <svg {...COMUN} className={className}>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="M17 8 12 3 7 8" />
+      <path d="M12 3v12" />
+    </svg>
+  );
+}

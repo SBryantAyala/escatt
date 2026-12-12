@@ -3,14 +3,26 @@ import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
 import Etiqueta from "../../components/ui/Etiqueta";
+import Pestanas from "../../components/ui/Pestanas";
 import { useAviso } from "../../components/ui/Avisos";
-import { IconoDocumento } from "../../components/iconos";
+import {
+  IconoAlerta,
+  IconoCandado,
+  IconoDocumento,
+  IconoEditar,
+  IconoSubir,
+} from "../../components/iconos";
 import { api } from "../../lib/api";
 import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { integrantesDe } from "../../lib/integrantes";
 import { ESTADOS_PROTOCOLO, ETIQUETA_SEGUNDA_EVALUACION } from "./estados";
 import Integrantes from "./Integrantes";
-import { claseArchivo, claseBotonPrimario, claseBotonSecundario, claseFoco, claseInput, claseLabel } from "./estilos";
+import {
+  claseBotonPrimario,
+  claseBotonSecundario,
+  claseFoco,
+  claseInput,
+} from "./estilos";
 import { ObservacionesAnteriores, Versiones } from "./Rondas";
 
 // Pantalla del alumno: su protocolo, qué sigue y, si no fue aprobado en la
@@ -31,6 +43,12 @@ const MAX_RESUMEN = 5000;
 const AVISO_TITULO_PENDIENTE =
   "Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar.";
 const TAMANO_MAXIMO = 10 * 1024 * 1024;
+
+function formatearTamano(bytes) {
+  if (!bytes) return "";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 // ---------------------------------------------------------------------------
 // Qué sigue: una frase y, como máximo, una acción.
@@ -74,7 +92,7 @@ function QueSigue({ protocolo, soyResponsable, estadoElegibilidad }) {
     <div
       aria-labelledby="que-sigue"
       role="region"
-      className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4"
     >
       <div className="min-w-0">
         <h3 id="que-sigue" className="text-sm font-bold uppercase tracking-wide text-[#0F5C8C]">
@@ -162,31 +180,96 @@ function LineaAvance({ protocolo, className = "mt-4" }) {
 }
 
 // ---------------------------------------------------------------------------
-// HU-23: el responsable corrige el resumen y/o sube el protocolo corregido y lo
-// reenvía una sola vez. El título no se cambia aquí.
+// HU-23: el responsable corrige el resumen (bloqueado por defecto hasta pulsar
+// «Editar») y/o sube el protocolo corregido en PDF, y lo reenvía una sola vez.
 // ---------------------------------------------------------------------------
 
 function FormularioReenvio({ protocolo, onReenviado }) {
   const aviso = useAviso();
   const entrada = useRef(null);
-  const [resumen, setResumen] = useState(protocolo.resumen ?? "");
+  const textareaRef = useRef(null);
+  const resumenInicial = protocolo.resumen ?? "";
+  const [resumenGuardado, setResumenGuardado] = useState(resumenInicial);
+  const [borradorResumen, setBorradorResumen] = useState(resumenInicial);
+  const [editandoResumen, setEditandoResumen] = useState(false);
   const [archivo, setArchivo] = useState(null);
+  const [arrastrando, setArrastrando] = useState(false);
   const [error, setError] = useState(null);
   const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const idBase = `reenvio-${protocolo.id}`;
 
+  const resumenActual = editandoResumen ? borradorResumen : resumenGuardado;
+  const resumenModificado = resumenGuardado.trim() !== resumenInicial.trim();
+
+  function iniciarEdicion() {
+    setError(null);
+    setBorradorResumen(resumenGuardado);
+    setEditandoResumen(true);
+    setTimeout(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    }, 0);
+  }
+
+  function guardarResumenLocal() {
+    if (borradorResumen.trim().length > MAX_RESUMEN) {
+      return setError(`El resumen no puede pasar de ${MAX_RESUMEN} caracteres.`);
+    }
+    setError(null);
+    setResumenGuardado(borradorResumen);
+    setEditandoResumen(false);
+  }
+
+  function cancelarEdicion() {
+    setError(null);
+    setBorradorResumen(resumenGuardado);
+    setEditandoResumen(false);
+  }
+
+  function seleccionarArchivo(file) {
+    setError(null);
+    if (!file) {
+      setArchivo(null);
+      return;
+    }
+    if (file.type && file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setError("El protocolo corregido debe ser un PDF.");
+      return;
+    }
+    if (file.size > TAMANO_MAXIMO) {
+      setError("El archivo no puede pasar de 10 MB.");
+      return;
+    }
+    setArchivo(file);
+  }
+
+  function quitarArchivo() {
+    setArchivo(null);
+    if (entrada.current) entrada.current.value = "";
+  }
+
   function revisar(e) {
     e.preventDefault();
-    const cambioResumen = resumen.trim() !== "" && resumen.trim() !== (protocolo.resumen ?? "").trim();
+    const textoFinal = editandoResumen ? borradorResumen : resumenGuardado;
+    const cambioResumen = textoFinal.trim() !== "" && textoFinal.trim() !== resumenInicial.trim();
     if (!cambioResumen && !archivo) {
       return setError("Corrige el resumen o adjunta el protocolo corregido para reenviarlo.");
     }
-    if (resumen.trim().length > MAX_RESUMEN) {
+    if (textoFinal.trim().length > MAX_RESUMEN) {
       return setError(`El resumen no puede pasar de ${MAX_RESUMEN} caracteres.`);
     }
-    if (archivo && archivo.type !== "application/pdf") return setError("El protocolo corregido debe ser un PDF.");
+    if (archivo && archivo.type && archivo.type !== "application/pdf" && !archivo.name.toLowerCase().endsWith(".pdf")) {
+      return setError("El protocolo corregido debe ser un PDF.");
+    }
     if (archivo && archivo.size > TAMANO_MAXIMO) return setError("El archivo no puede pasar de 10 MB.");
+    if (editandoResumen) {
+      setResumenGuardado(borradorResumen);
+      setEditandoResumen(false);
+    }
     setError(null);
     setConfirmando(true);
   }
@@ -195,8 +278,8 @@ function FormularioReenvio({ protocolo, onReenviado }) {
     setEnviando(true);
     try {
       const cuerpo = new FormData();
-      const cambioResumen = resumen.trim() !== (protocolo.resumen ?? "").trim();
-      if (cambioResumen && resumen.trim()) cuerpo.append("resumen", resumen.trim());
+      const cambioResumen = resumenGuardado.trim() !== resumenInicial.trim();
+      if (cambioResumen && resumenGuardado.trim()) cuerpo.append("resumen", resumenGuardado.trim());
       if (archivo) cuerpo.append("archivo", archivo);
       await api(`/api/protocolos/${protocolo.id}/reenvio`, { method: "POST", body: cuerpo });
       setConfirmando(false);
@@ -214,29 +297,86 @@ function FormularioReenvio({ protocolo, onReenviado }) {
 
   return (
     <form onSubmit={revisar} noValidate className="mt-3 space-y-3.5">
-      <div>
-        <label htmlFor={`${idBase}-resumen`} className={claseLabel}>
-          Resumen u objetivo corregido
-        </label>
-        <p id={ayudaResumenId} className="mb-1.5 text-sm text-slate-600">
-          Mostramos el resumen de tu versión anterior; edítalo aquí para atender las observaciones.
+      {/* Bloque 1: Resumen (bloqueado por defecto hasta pulsar Editar) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor={`${idBase}-resumen`} className="text-sm font-semibold text-slate-900">
+              Resumen u objetivo corregido
+            </label>
+            {editandoResumen ? (
+              <Etiqueta variante="info">Editando</Etiqueta>
+            ) : resumenModificado ? (
+              <Etiqueta variante="exito">Editado ✓</Etiqueta>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">
+                <IconoCandado className="h-3.5 w-3.5" />
+                Bloqueado
+              </span>
+            )}
+          </div>
+          {!editandoResumen && (
+            <button
+              type="button"
+              onClick={iniciarEdicion}
+              disabled={enviando}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#1878B6] bg-white px-3.5 text-sm font-semibold text-[#0F5C8C] transition hover:bg-sky-50 disabled:opacity-60 ${claseFoco}`}
+            >
+              <IconoEditar className="h-4 w-4" />
+              Editar
+            </button>
+          )}
+        </div>
+
+        <p id={ayudaResumenId} className="mt-1 text-sm text-slate-600">
+          {editandoResumen
+            ? "Modifica el texto para atender las observaciones y pulsa «Guardar resumen»."
+            : resumenModificado
+              ? "Resumen actualizado listo para reenviar. Puedes pulsar «Editar» si deseas hacer más ajustes."
+              : "Mostramos el resumen de tu versión anterior bloqueado. Pulsa «Editar» para modificarlo."}
         </p>
+
         <textarea
+          ref={textareaRef}
           id={`${idBase}-resumen`}
-          value={resumen}
+          value={resumenActual}
+          readOnly={!editandoResumen}
           onChange={(e) => {
+            if (!editandoResumen) return;
             setError(null);
-            setResumen(e.target.value);
+            setBorradorResumen(e.target.value);
           }}
-          rows={4}
+          rows={editandoResumen ? 4 : 3}
           maxLength={MAX_RESUMEN}
           disabled={enviando}
           aria-describedby={error ? `${ayudaResumenId} ${idBase}-error` : ayudaResumenId}
-          className={claseInput}
+          className={
+            editandoResumen
+              ? `mt-2 ${claseInput}`
+              : "mt-2 w-full cursor-not-allowed resize-none rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-medium text-slate-700 outline-none"
+          }
         />
+
+        {editandoResumen && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={guardarResumenLocal}
+              disabled={enviando}
+              className={`inline-flex min-h-10 items-center rounded-full bg-[#0F5C8C] px-4 text-sm font-semibold text-white transition hover:bg-[#0D223A] disabled:opacity-60 ${claseFoco}`}
+            >
+              Guardar resumen
+            </button>
+            <button type="button" onClick={cancelarEdicion} disabled={enviando} className={claseBotonSecundario}>
+              Cancelar
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Bloque 2: Subida de PDF corregido con zona interactiva */}
       <div>
-        <label htmlFor={`${idBase}-archivo`} className={claseLabel}>
+        <label htmlFor={`${idBase}-archivo`} className="mb-1.5 block text-sm font-semibold text-slate-900">
           Protocolo corregido, opcional (PDF, máx. 10 MB)
         </label>
         <input
@@ -246,24 +386,78 @@ function FormularioReenvio({ protocolo, onReenviado }) {
           accept="application/pdf,.pdf"
           disabled={enviando}
           aria-describedby={`${idBase}-ayuda`}
-          onChange={(e) => {
-            setError(null);
-            setArchivo(e.target.files?.[0] ?? null);
-          }}
-          className={claseArchivo}
+          onChange={(e) => seleccionarArchivo(e.target.files?.[0] ?? null)}
+          className="sr-only"
         />
+
+        {archivo ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <IconoDocumento className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="break-all text-sm font-semibold text-slate-900">{archivo.name}</p>
+                <p className="text-sm text-emerald-800">PDF listo para subir · {formatearTamano(archivo.size)}</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <label
+                htmlFor={`${idBase}-archivo`}
+                className={`inline-flex min-h-10 cursor-pointer items-center rounded-full border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 ${claseFoco}`}
+              >
+                Cambiar
+              </label>
+              <button type="button" onClick={quitarArchivo} disabled={enviando} className={claseBotonSecundario}>
+                Quitar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <label
+            htmlFor={`${idBase}-archivo`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setArrastrando(true);
+            }}
+            onDragLeave={() => setArrastrando(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setArrastrando(false);
+              seleccionarArchivo(e.dataTransfer?.files?.[0] ?? null);
+            }}
+            className={`flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-dashed px-4 py-3.5 text-left transition ${
+              arrastrando
+                ? "border-[#0F5C8C] bg-sky-100/80"
+                : "border-[#1878B6]/50 bg-sky-50/60 hover:border-[#1878B6] hover:bg-sky-50"
+            }`}
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1878B6] text-white shadow-sm">
+              <IconoSubir className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-[#0F5C8C]">Subir PDF corregido</span>
+              <span className="block text-sm text-slate-600">Haz clic aquí o arrastra tu archivo · PDF hasta 10 MB</span>
+            </span>
+          </label>
+        )}
+
         <p id={`${idBase}-ayuda`} className="mt-1.5 text-sm text-slate-700">
           El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
         </p>
       </div>
+
       {error && (
         <p id={`${idBase}-error`} role="alert" className="text-sm font-medium text-red-700">
           {error}
         </p>
       )}
-      <button type="submit" disabled={enviando} className={claseBotonPrimario}>
-        Reenviar protocolo
-      </button>
+
+      <div className="flex justify-end">
+        <button type="submit" disabled={enviando} className={`w-full sm:w-auto ${claseBotonPrimario}`}>
+          Reenviar protocolo
+        </button>
+      </div>
 
       <DialogoConfirmacion
         abierto={confirmando}
@@ -301,7 +495,7 @@ function EncabezadoMiProtocolo({ compacto = false }) {
   );
 }
 
-function DetallesProtocolo({
+function PanelDetalles({
   protocolo,
   equipo,
   responsable,
@@ -311,108 +505,123 @@ function DetallesProtocolo({
   mostrarLineaAvance = false,
 }) {
   return (
-    <details className="group mt-5 rounded-xl border border-slate-200 bg-slate-50/70">
-      <summary
-        className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden ${claseFoco}`}
-      >
-        <span>Detalles del protocolo</span>
-        <span aria-hidden="true" className="text-slate-600 transition group-open:rotate-180">
-          ▾
-        </span>
-      </summary>
-      <div className="space-y-4 border-t border-slate-200 px-4 py-4 text-sm text-slate-700">
-        <div>
-          <p className="font-semibold text-slate-900">Academia y dirección</p>
+    <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700">
+      <div>
+        <h3 className="text-base font-bold text-slate-900">Academia y dirección</h3>
+        <p className="mt-1.5 text-slate-700">
+          {protocolo.academia ? protocolo.academia.nombre : "Aún sin Academia asignada"}
+        </p>
+        {protocolo.directores.length > 0 && (
           <p className="mt-1 text-slate-700">
-            {protocolo.academia ? protocolo.academia.nombre : "Aún sin Academia asignada"}
+            <span className="font-semibold text-slate-900">{etiquetaDirectores(protocolo.directores)} </span>
+            {protocolo.directores.map(nombreDirector).join(" · ")}
           </p>
-          {protocolo.directores.length > 0 && (
-            <p className="mt-1 text-slate-700">
-              <span className="font-semibold text-slate-800">{etiquetaDirectores(protocolo.directores)} </span>
-              {protocolo.directores.map(nombreDirector).join(" · ")}
-            </p>
-          )}
-        </div>
-
-        {mostrarLineaAvance && (
-          <div>
-            <p className="font-semibold text-slate-900">Avance</p>
-            <LineaAvance protocolo={protocolo} className="mt-2" />
-          </div>
-        )}
-
-        {equipo.length > 1 && (
-          <div>
-            <p className="font-semibold text-slate-900">Equipo ({equipo.length} alumnos)</p>
-            <Integrantes protocolo={protocolo} className="mt-1.5" />
-            <p className="mt-1.5 text-sm text-slate-700">
-              {soyResponsable
-                ? "Eres el responsable: registras el protocolo y envías las solicitudes del equipo."
-                : `${responsable.nombre} es responsable del equipo y quien envía las solicitudes.`}
-            </p>
-            {puedeSalir && (
-              <button
-                type="button"
-                onClick={onPedirSalir}
-                className={`mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-red-700 underline-offset-2 hover:underline ${claseFoco}`}
-              >
-                Salirme del equipo
-              </button>
-            )}
-          </div>
         )}
       </div>
-    </details>
+
+      {mostrarLineaAvance && (
+        <div className="border-t border-slate-100 pt-4">
+          <h3 className="text-base font-bold text-slate-900">Avance del protocolo</h3>
+          <LineaAvance protocolo={protocolo} className="mt-2.5" />
+        </div>
+      )}
+
+      {equipo.length > 1 && (
+        <div className="border-t border-slate-100 pt-4">
+          <h3 className="text-base font-bold text-slate-900">Equipo ({equipo.length} alumnos)</h3>
+          <Integrantes protocolo={protocolo} className="mt-2" />
+          <p className="mt-2 text-sm text-slate-700">
+            {soyResponsable
+              ? "Eres el responsable: registras el protocolo y envías las solicitudes del equipo."
+              : `${responsable.nombre} es responsable del equipo y quien envía las solicitudes.`}
+          </p>
+          {puedeSalir && (
+            <button
+              type="button"
+              onClick={onPedirSalir}
+              className={`mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-red-700 underline-offset-2 hover:underline ${claseFoco}`}
+            >
+              Salirme del equipo
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
-function HistorialEvaluaciones({ protocolo }) {
+function PanelHistorial({ protocolo }) {
   const tieneObs = protocolo.observaciones?.length > 0;
-  const tieneRonda2 =
-    protocolo.ronda === 2 &&
-    ((protocolo.observaciones_anteriores?.length ?? 0) > 0 || (protocolo.versiones?.length ?? 0) > 0);
-  if (!tieneObs && !tieneRonda2) return null;
-
   return (
-    <details className="group mt-3 rounded-xl border border-slate-200 bg-slate-50/70">
-      <summary
-        className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden ${claseFoco}`}
-      >
-        <span>Ver historial de evaluaciones</span>
-        <span aria-hidden="true" className="text-slate-600 transition group-open:rotate-180">
-          ▾
-        </span>
-      </summary>
-      <div className="space-y-3 border-t border-slate-200 px-4 py-4">
-        {tieneObs && (
-          <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
-            <p className="text-sm font-semibold text-slate-700">Observaciones de los sinodales</p>
-            <ul className="mt-2 space-y-2">
-              {protocolo.observaciones.map((o, i) => (
-                <li key={i} className="text-sm text-slate-700">
-                  <span className="font-semibold text-slate-900">{o.sinodal}</span>
-                  <span className="text-slate-600"> ({DICTAMEN[o.dictamen] ?? o.dictamen}): </span>
-                  <span className="whitespace-pre-line">{o.observaciones}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {protocolo.ronda === 2 && (
-          <>
-            <ObservacionesAnteriores observaciones={protocolo.observaciones_anteriores} />
-            <Versiones protocolo={protocolo} />
-          </>
-        )}
-      </div>
-    </details>
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+      <h3 className="text-base font-bold text-slate-900">Historial de evaluaciones</h3>
+      {tieneObs && (
+        <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+          <p className="text-sm font-semibold text-slate-800">Observaciones de los sinodales</p>
+          <ul className="mt-2.5 space-y-2.5">
+            {protocolo.observaciones.map((o, i) => (
+              <li key={i} className="text-sm text-slate-700">
+                <span className="font-semibold text-slate-900">{o.sinodal}</span>
+                <span className="text-slate-600"> ({DICTAMEN[o.dictamen] ?? o.dictamen}): </span>
+                <span className="whitespace-pre-line">{o.observaciones}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {protocolo.ronda === 2 && (
+        <>
+          <ObservacionesAnteriores observaciones={protocolo.observaciones_anteriores} />
+          <Versiones protocolo={protocolo} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function ListaObservacionesCorreccion({ observaciones, titulo }) {
+  return (
+    <div className="min-w-0">
+      <h3 className="text-sm font-bold uppercase tracking-wide text-[#0F5C8C]">{titulo}</h3>
+      {observaciones.length > 0 ? (
+        <ul className="mt-3 space-y-3">
+          {observaciones.map((o, i) => (
+            <li
+              key={i}
+              className="overflow-hidden rounded-xl border border-[#0F5C8C]/25 bg-white shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F5C8C] px-4 py-2.5 text-white">
+                <span className="text-sm font-bold">{o.sinodal}</span>
+                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
+                  Sinodal
+                </span>
+              </div>
+              <p className="whitespace-pre-line bg-[#0F5C8C]/[0.04] p-4 text-base font-medium leading-relaxed text-[#0D223A]">
+                {o.observaciones}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-slate-700">No hay observaciones registradas.</p>
+      )}
+    </div>
   );
 }
 
 // `onSalir` avisa a la pantalla cuando el alumno se sale del equipo, para que
 // las demás secciones recarguen.
 // `onReenviado` hace lo mismo cuando reenvía su protocolo corregido (HU-23).
-export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCargado }) {
+export default function MiProtocolo({
+  actor,
+  onSalir,
+  onReenviado,
+  onProtocoloCargado,
+  contenidoCambioTitulo = null,
+  contenidoOtrasSolicitudes = null,
+  contenidoElegibilidad = null,
+  contenidoNuevoRegistro = null,
+}) {
   const aviso = useAviso();
   const [protocolos, setProtocolos] = useState(null);
   const [solicitudesTitulo, setSolicitudesTitulo] = useState([]);
@@ -420,6 +629,7 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
   const [errorCarga, setErrorCarga] = useState(null);
   const [confirmarSalir, setConfirmarSalir] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
+  const [pestana, setPestana] = useState(null);
 
   const cargar = useCallback(() => {
     setErrorCarga(null);
@@ -453,7 +663,7 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
   if (protocolos.length === 0) {
     if (estadoElegibilidad !== "pendiente") return null;
     return (
-      <section aria-labelledby="mi-protocolo" className="min-w-0">
+      <section aria-labelledby="mi-protocolo" className="min-w-0 space-y-4">
         <EncabezadoMiProtocolo compacto />
         <QueSigue protocolo={null} soyResponsable={false} estadoElegibilidad={estadoElegibilidad} />
       </section>
@@ -465,16 +675,30 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
   const estado = segunda
     ? SEGUNDA_EVALUACION
     : (ESTADOS_PROTOCOLO[actual.estado] ?? { etiqueta: actual.estado, variante: "neutro" });
-  // HU-23: uno no aprobado en la ronda 1 se puede corregir y reenviar una vez.
   const corregible = actual.estado === "no_aprobado" && actual.ronda === 1;
   const tituloPendiente = solicitudesTitulo.some((s) => s.estado === "pendiente" && s.protocolo?.id === actual.id);
   const evaluaron = actual.sinodales.filter((s) => s.evaluo).length;
   const equipo = integrantesDe(actual);
   const responsable = actual.alumno;
   const soyResponsable = responsable.id === actor?.id;
-  // Al registrar, el responsable agrega a sus compañeros sin que confirmen:
-  // mientras no empiece la evaluación, cualquiera de ellos puede salirse.
   const puedeSalir = !soyResponsable && actual.estado === "registrado";
+  const tieneHistorial =
+    !corregible &&
+    ((actual.observaciones?.length ?? 0) > 0 ||
+      (actual.ronda === 2 &&
+        ((actual.observaciones_anteriores?.length ?? 0) > 0 || (actual.versiones?.length ?? 0) > 0)));
+
+  const pestanas = [
+    { id: "principal", etiqueta: corregible && soyResponsable ? "Corrección" : "Resumen" },
+    ...(contenidoNuevoRegistro ? [{ id: "nuevo-registro", etiqueta: "Nuevo registro" }] : []),
+    ...(tieneHistorial ? [{ id: "historial", etiqueta: "Historial" }] : []),
+    { id: "detalles", etiqueta: "Detalles del protocolo" },
+    ...(contenidoCambioTitulo ? [{ id: "cambio-titulo", etiqueta: "Cambio de título" }] : []),
+    ...(contenidoOtrasSolicitudes ? [{ id: "solicitudes", etiqueta: "Otras solicitudes" }] : []),
+    ...(contenidoElegibilidad ? [{ id: "elegibilidad", etiqueta: "Elegibilidad" }] : []),
+  ];
+  const idsValidos = pestanas.map((p) => p.id);
+  const activa = idsValidos.includes(pestana) ? pestana : pestanas[0].id;
 
   async function salirDelEquipo() {
     setSaliendo(true);
@@ -491,144 +715,201 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
     }
   }
 
-  if (corregible) {
-    const observacionesCorreccion = actual.observaciones.filter((o) => o.dictamen === "no_aprobado");
-    return (
-      <section aria-labelledby="mi-protocolo" className="min-w-0">
-        <EncabezadoMiProtocolo compacto={soyResponsable} />
-        {!soyResponsable && <QueSigue protocolo={actual} soyResponsable={false} />}
-
-        <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="min-w-0 text-lg font-bold text-slate-900">{actual.titulo}</p>
-            <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
-          </div>
-
-          {soyResponsable && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <p className="text-base font-bold text-amber-950">Tu protocolo necesita correcciones</p>
-              <p className="mt-1 text-sm font-medium text-amber-900">{AVISO_BAJA}</p>
-              <FechaLimiteEtapa periodo={actual.periodo} rol="alumno" protocolo={actual} className="mt-2" />
-            </div>
-          )}
-
-          {soyResponsable ? (
-            <div className="mt-5 grid gap-5 lg:grid-cols-2 lg:items-start">
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">Lo que debes corregir</h3>
-                {observacionesCorreccion.length > 0 ? (
-                  <ul className="mt-3 space-y-3">
-                    {observacionesCorreccion.map((o, i) => (
-                      <li key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                        <p className="text-sm font-semibold text-slate-900">{o.sinodal}</p>
-                        <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-slate-800">
-                          {o.observaciones}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-sm text-slate-700">No hay observaciones registradas.</p>
-                )}
-              </div>
-
-              <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
-                <h3 id={`corregir-${actual.id}`} tabIndex={-1} className={`text-base font-bold text-slate-900 ${claseFoco}`}>
-                  Corrige y reenvía tu protocolo
-                </h3>
-                {tituloPendiente ? (
-                  <p
-                    role="alert"
-                    className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm font-medium text-amber-900"
-                  >
-                    {AVISO_TITULO_PENDIENTE}
-                  </p>
-                ) : (
-                  <FormularioReenvio protocolo={actual} onReenviado={() => (onReenviado ? onReenviado() : cargar())} />
-                )}
-              </div>
-            </div>
-          ) : (
-            observacionesCorreccion.length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
-                  Observaciones para la corrección del equipo
-                </h3>
-                <ul className="mt-3 space-y-3">
-                  {observacionesCorreccion.map((o, i) => (
-                    <li key={i} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                      <p className="text-sm font-semibold text-slate-900">{o.sinodal}</p>
-                      <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-slate-800">
-                        {o.observaciones}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          )}
-
-          <DetallesProtocolo
-            protocolo={actual}
-            equipo={equipo}
-            responsable={responsable}
-            soyResponsable={soyResponsable}
-            puedeSalir={puedeSalir}
-            onPedirSalir={() => setConfirmarSalir(true)}
-            mostrarLineaAvance
-          />
-        </div>
-
-        <DialogoConfirmacion
-          abierto={confirmarSalir}
-          nivel="simple"
-          titulo="Salirme del equipo"
-          descripcion={`Dejarás de ser integrante de "${actual.titulo}". No podrás volver a este equipo.`}
-          etiquetaConfirmar="Salirme del equipo"
-          colorConfirmar="bg-red-600 hover:bg-red-700"
-          cargando={saliendo}
-          onConfirmar={salirDelEquipo}
-          onCancelar={() => !saliendo && setConfirmarSalir(false)}
-        />
-      </section>
-    );
-  }
+  const observacionesCorreccion = actual.observaciones.filter((o) => o.dictamen === "no_aprobado");
 
   return (
-    <section aria-labelledby="mi-protocolo" className="min-w-0">
-      <EncabezadoMiProtocolo />
-      <QueSigue protocolo={actual} soyResponsable={soyResponsable} />
+    <section aria-labelledby="mi-protocolo" className="min-w-0 space-y-4">
+      <EncabezadoMiProtocolo compacto={corregible && soyResponsable} />
 
-      <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="min-w-0 text-lg font-bold text-slate-900">{actual.titulo}</p>
-          <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+      <Pestanas pestanas={pestanas} activa={activa} onCambiar={setPestana} idBase="mi-protocolo" />
+
+      {/* Pestaña principal (Corrección o Resumen) */}
+      <div
+        role="tabpanel"
+        id="mi-protocolo-panel-principal"
+        aria-labelledby="mi-protocolo-tab-principal"
+        hidden={activa !== "principal"}
+        className="space-y-4"
+      >
+        {corregible ? (
+          <>
+            {!soyResponsable && <QueSigue protocolo={actual} soyResponsable={false} />}
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="min-w-0 text-lg font-bold text-slate-900">{actual.titulo}</p>
+                <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+              </div>
+
+              {soyResponsable && (
+                <div className="mt-3.5 flex items-start gap-3.5 rounded-xl border border-red-200 border-l-4 border-l-red-600 bg-red-50 p-3.5">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
+                    <IconoAlerta className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-bold text-red-950">Tu protocolo necesita correcciones</p>
+                    <p className="mt-0.5 text-sm font-semibold text-red-800">{AVISO_BAJA}</p>
+                    <FechaLimiteEtapa
+                      periodo={actual.periodo}
+                      rol="alumno"
+                      protocolo={actual}
+                      tonoUrgente="text-red-800"
+                      className="mt-2 inline-block rounded-lg bg-white/90 px-3 py-1.5 ring-1 ring-red-200"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {soyResponsable ? (
+                <div className="mt-4 grid gap-4 lg:grid-cols-12 lg:items-start">
+                  <div className="min-w-0 lg:col-span-5">
+                    <ListaObservacionesCorreccion
+                      observaciones={observacionesCorreccion}
+                      titulo="Lo que debes corregir"
+                    />
+                  </div>
+
+                  <div className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 lg:col-span-7">
+                    <h3
+                      id={`corregir-${actual.id}`}
+                      tabIndex={-1}
+                      className={`text-base font-bold text-slate-900 ${claseFoco}`}
+                    >
+                      Corrige y reenvía tu protocolo
+                    </h3>
+                    {tituloPendiente ? (
+                      <p
+                        role="alert"
+                        className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-medium text-red-900"
+                      >
+                        {AVISO_TITULO_PENDIENTE}
+                      </p>
+                    ) : (
+                      <FormularioReenvio
+                        protocolo={actual}
+                        onReenviado={() => (onReenviado ? onReenviado() : cargar())}
+                      />
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4">
+                  <ListaObservacionesCorreccion
+                    observaciones={observacionesCorreccion}
+                    titulo="Observaciones para la corrección del equipo"
+                  />
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <QueSigue protocolo={actual} soyResponsable={soyResponsable} />
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="min-w-0 text-lg font-bold text-slate-900">{actual.titulo}</p>
+                <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+              </div>
+
+              <LineaAvance protocolo={actual} />
+
+              {segunda && (
+                <div className="mt-4 flex items-start gap-3 rounded-xl border border-red-200 border-l-4 border-l-red-600 bg-red-50 p-3.5">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
+                    <IconoAlerta className="h-4 w-4" />
+                  </span>
+                  <p className="text-sm font-medium text-red-900">{SEGUNDA_EVALUACION.texto}</p>
+                </div>
+              )}
+
+              {actual.estado === "en_evaluacion" && actual.sinodales.length > 0 && (
+                <p className="mt-3 text-sm font-medium text-slate-700">
+                  {evaluaron} de {actual.sinodales.length} sinodales han entregado su evaluación.
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Pestaña Nuevo registro (solo en baja) */}
+      {contenidoNuevoRegistro && (
+        <div
+          role="tabpanel"
+          id="mi-protocolo-panel-nuevo-registro"
+          aria-labelledby="mi-protocolo-tab-nuevo-registro"
+          hidden={activa !== "nuevo-registro"}
+        >
+          {contenidoNuevoRegistro}
         </div>
+      )}
 
-        <LineaAvance protocolo={actual} />
+      {/* Pestaña Historial */}
+      {tieneHistorial && (
+        <div
+          role="tabpanel"
+          id="mi-protocolo-panel-historial"
+          aria-labelledby="mi-protocolo-tab-historial"
+          hidden={activa !== "historial"}
+        >
+          <PanelHistorial protocolo={actual} />
+        </div>
+      )}
 
-        {segunda && (
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
-            {SEGUNDA_EVALUACION.texto}
-          </p>
-        )}
-
-        {actual.estado === "en_evaluacion" && actual.sinodales.length > 0 && (
-          <p className="mt-3 text-sm font-medium text-slate-700">
-            {evaluaron} de {actual.sinodales.length} sinodales han entregado su evaluación.
-          </p>
-        )}
-
-        <DetallesProtocolo
+      {/* Pestaña Detalles del protocolo */}
+      <div
+        role="tabpanel"
+        id="mi-protocolo-panel-detalles"
+        aria-labelledby="mi-protocolo-tab-detalles"
+        hidden={activa !== "detalles"}
+      >
+        <PanelDetalles
           protocolo={actual}
           equipo={equipo}
           responsable={responsable}
           soyResponsable={soyResponsable}
           puedeSalir={puedeSalir}
           onPedirSalir={() => setConfirmarSalir(true)}
+          mostrarLineaAvance={corregible}
         />
-        <HistorialEvaluaciones protocolo={actual} />
       </div>
+
+      {/* Pestaña Cambio de título (en no_aprobado r1) */}
+      {contenidoCambioTitulo && (
+        <div
+          role="tabpanel"
+          id="mi-protocolo-panel-cambio-titulo"
+          aria-labelledby="mi-protocolo-tab-cambio-titulo"
+          hidden={activa !== "cambio-titulo"}
+        >
+          {contenidoCambioTitulo}
+        </div>
+      )}
+
+      {/* Pestaña Otras solicitudes */}
+      {contenidoOtrasSolicitudes && (
+        <div
+          role="tabpanel"
+          id="mi-protocolo-panel-solicitudes"
+          aria-labelledby="mi-protocolo-tab-solicitudes"
+          hidden={activa !== "solicitudes"}
+        >
+          {contenidoOtrasSolicitudes}
+        </div>
+      )}
+
+      {/* Pestaña Elegibilidad */}
+      {contenidoElegibilidad && (
+        <div
+          role="tabpanel"
+          id="mi-protocolo-panel-elegibilidad"
+          aria-labelledby="mi-protocolo-tab-elegibilidad"
+          hidden={activa !== "elegibilidad"}
+        >
+          {contenidoElegibilidad}
+        </div>
+      )}
 
       <DialogoConfirmacion
         abierto={confirmarSalir}

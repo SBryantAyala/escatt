@@ -5,7 +5,7 @@ import useCalendarioPeriodo from "../lib/useCalendarioPeriodo";
 // Línea compacta con la fecha límite o ventana del calendario aplicable a una
 // tarjeta. Mientras carga o si no hay calendario publicado no reserva espacio
 // ni muestra errores.
-export default function FechaLimiteEtapa({ periodo, rol, protocolo = null, className = "" }) {
+export default function FechaLimiteEtapa({ periodo, rol, protocolo = null, className = "", tonoUrgente }) {
   const relevante = etapaRelevante({ rol, protocolo });
   const actividades = useCalendarioPeriodo(periodo, Boolean(relevante));
 
@@ -19,7 +19,7 @@ export default function FechaLimiteEtapa({ periodo, rol, protocolo = null, class
   const tono =
     info.estado === "en_curso"
       ? info.urgente
-        ? "text-amber-800"
+        ? (tonoUrgente ?? "text-amber-800")
         : "text-[#0F5C8C]"
       : info.estado === "proxima"
         ? "text-slate-700"

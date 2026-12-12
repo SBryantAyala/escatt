@@ -7,7 +7,6 @@ import { ADMIN_Y_CATT } from "../../routes/secciones";
 import { tieneRol } from "../../lib/roles";
 import CambioDirector from "./CambioDirector";
 import CambioTitulo from "./CambioTitulo";
-import { claseIconoSecundario, claseTituloSecundario } from "./estilos";
 import MiProtocolo from "./MiProtocolo";
 import RegistroProtocolo from "./RegistroProtocolo";
 import VistaAlumno from "./VistaAlumno";
@@ -188,15 +187,13 @@ export default function ProtocoloPage({ actor }) {
   if (tieneRol(actor, "alumno")) {
     const soyResponsable = Boolean(protocoloActual && protocoloActual.alumno?.id === actor?.id);
     const esNoAprobadoR1 = soyResponsable && protocoloActual.estado === "no_aprobado" && protocoloActual.ronda === 1;
+    const esBaja = protocoloActual?.estado === "baja";
     const admiteOtrasSolicitudes =
       soyResponsable && ["registrado", "en_evaluacion", "aprobado"].includes(protocoloActual.estado);
     const sinProtocoloElegible = protocoloActual === null && estadoElegibilidad === "elegible";
     const sinProtocoloSinElegibilidad = protocoloActual === null && estadoElegibilidad !== "elegible";
-    const mostrarElegibilidad =
-      protocoloActual !== undefined &&
-      !sinProtocoloElegible &&
-      protocoloActual?.estado !== "aprobado" &&
-      protocoloActual?.estado !== "baja";
+    const mostrarElegibilidadEnPestana =
+      Boolean(protocoloActual) && protocoloActual.estado !== "aprobado" && !esBaja;
 
     return (
       <div className="space-y-8">
@@ -206,40 +203,35 @@ export default function ProtocoloPage({ actor }) {
           onProtocoloCargado={onProtocoloCargado}
           onSalir={() => setVersion((v) => v + 1)}
           onReenviado={() => setVersion((v) => v + 1)}
+          contenidoCambioTitulo={
+            esNoAprobadoR1 ? <CambioTitulo key={`titulo-${version}`} actor={actor} alternativaReenvio enPestana /> : null
+          }
+          contenidoOtrasSolicitudes={
+            admiteOtrasSolicitudes ? (
+              <div className="space-y-8">
+                <CambioDirector key={`cambio-${version}`} actor={actor} />
+                {protocoloActual.estado !== "aprobado" && <CambioTitulo key={`titulo-${version}`} actor={actor} />}
+              </div>
+            ) : null
+          }
+          contenidoElegibilidad={
+            mostrarElegibilidadEnPestana ? (
+              <VistaAlumno actor={actor} sinPlegar onEnviado={() => setVersion((v) => v + 1)} />
+            ) : null
+          }
+          contenidoNuevoRegistro={
+            esBaja ? <RegistroProtocolo key={`registro-baja-${version}`} onRegistrado={() => setVersion((v) => v + 1)} /> : null
+          }
         />
         {sinProtocoloSinElegibilidad && (
           <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />
         )}
-        <RegistroProtocolo
-          key={`registro-${version}`}
-          esPrincipal={sinProtocoloElegible}
-          onRegistrado={() => setVersion((v) => v + 1)}
-        />
-        {esNoAprobadoR1 && <CambioTitulo key={`titulo-${version}`} actor={actor} alternativaReenvio />}
-        {admiteOtrasSolicitudes && (
-          <details className="group min-w-0 rounded-2xl border border-slate-200 bg-white">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 [&::-webkit-details-marker]:hidden">
-              <span className={claseIconoSecundario}>
-                <IconoDocumento className="h-5 w-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <h2 className={claseTituloSecundario}>Otras solicitudes</h2>
-                <span className="mt-0.5 block text-sm text-slate-600">
-                  {protocoloActual.estado === "aprobado" ? "Cambio de director" : "Cambio de director y cambio de título"}
-                </span>
-              </span>
-              <span aria-hidden="true" className="text-slate-500 transition group-open:rotate-180">
-                ▾
-              </span>
-            </summary>
-            <div className="space-y-8 border-t border-slate-100 p-4 sm:p-5">
-              <CambioDirector key={`cambio-${version}`} actor={actor} />
-              {protocoloActual.estado !== "aprobado" && <CambioTitulo key={`titulo-${version}`} actor={actor} />}
-            </div>
-          </details>
-        )}
-        {mostrarElegibilidad && !sinProtocoloSinElegibilidad && (
-          <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />
+        {protocoloActual === null && (
+          <RegistroProtocolo
+            key={`registro-${version}`}
+            esPrincipal={sinProtocoloElegible}
+            onRegistrado={() => setVersion((v) => v + 1)}
+          />
         )}
       </div>
     );

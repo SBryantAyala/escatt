@@ -75,8 +75,10 @@ sql(`DELETE FROM solicitudes_cambio_titulo WHERE id = ${solicitud}`);
 await page.reload();
 await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).waitFor();
 await page.locator(`#reenvio-${P6}-resumen`).waitFor();
+await page.getByRole("tab", { name: "Cambio de título" }).click();
 await page.getByRole("heading", { name: "¿Tus sinodales pidieron cambiar el título?" }).waitFor();
 check(await page.getByLabel("Nuevo título").count() === 1, "en no aprobado sí se ofrece el cambio de título (control)");
+await page.getByRole("tab", { name: "Corrección" }).click();
 check(await page.getByText("El alcance no está acotado", { exact: false }).count() === 1, "ve las observaciones de quien lo rechazó");
 check(await page.getByText(/El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título/).count() === 1, "avisa que el título va por la solicitud de cambio");
 check(await page.getByLabel("Título", { exact: true }).count() === 0, "el formulario no tiene campo de título");
@@ -84,7 +86,9 @@ await page.getByRole("button", { name: "Reenviar protocolo" }).click();
 const alerta = page.getByRole("alert").filter({ hasText: "Corrige el resumen o adjunta el protocolo corregido" });
 await alerta.waitFor();
 check(await alerta.count() === 1 && await page.getByRole("dialog").count() === 0, "sin cambios muestra el error en línea y no abre la confirmación");
+await page.getByRole("button", { name: "Editar" }).click();
 await page.getByLabel("Resumen u objetivo corregido").fill("Se acota a 20 sensores y se justifica MQTT frente a Kafka por el volumen esperado.");
+await page.getByRole("button", { name: "Guardar resumen" }).click();
 await page.getByLabel("Protocolo corregido, opcional (PDF, máx. 10 MB)").setInputFiles(PDF);
 await page.getByRole("button", { name: "Reenviar protocolo" }).click();
 await page.getByRole("dialog").waitFor();
@@ -101,7 +105,7 @@ check(await page.getByText(/Si vuelve a salir no aprobado, quedarás dado de baj
 check(await page.getByText("Observaciones de la ronda anterior").count() === 1, "muestra las observaciones anteriores");
 check(await page.getByText("Documento de la ronda 1: sin documento adjunto").count() === 1, "la ronda 1 dice que no tiene documento adjunto");
 check(await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).count() === 0, "ya no ofrece reenviar");
-await page.getByText("Ver historial de evaluaciones").click();
+await page.getByRole("tab", { name: "Historial" }).click();
 const [descarga] = await Promise.all([
   page.waitForEvent("download"),
   page.getByRole("button", { name: "Descargar documento de la ronda 2" }).click(),
@@ -131,6 +135,7 @@ await queSigue(page).getByText("Tu protocolo causó baja. Consulta con la CATT l
 check(await queSigue(page).getByRole("button").count() === 0, "«Qué sigue» explica la baja, sin botón");
 check(await page.getByText("Tu protocolo causó baja", { exact: false }).count() === 1, "el aviso de baja no se repite en la ficha");
 check(await page.getByText("Baja", { exact: true }).count() === 1, "etiqueta «Baja»");
+await page.getByRole("tab", { name: "Nuevo registro" }).click();
 await page.getByRole("heading", { name: "Registrar protocolo" }).waitFor();
 check(await page.getByLabel("Título del protocolo").count() === 1, "puede registrar uno nuevo");
 // Las secciones cargan cada una por su cuenta: se espera a que terminen todas.
@@ -146,7 +151,7 @@ await ctx.close();
 console.log("E. móvil 390 px");
 for (const [correo, password, ruta, espera] of [
   ["sebastian.dominguez@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo está en evaluación. No tienes que hacer nada por ahora."],
-  ["renata.ochoa@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Ver historial de evaluaciones"],
+  ["renata.ochoa@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Historial"],
   ["andres.villalobos@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo causó baja. Consulta con la CATT los siguientes pasos."],
   ["arturo.delgado@ipn.mx", "DocenteDemo1", "/panel/protocolo?tab=evaluar", "Tu evaluación de la ronda 1:"],
 ]) {

@@ -36,7 +36,7 @@ const AVISO_REINICIO = {
     "Si la CATT lo aprueba, tu protocolo vuelve a evaluación con los mismos sinodales, que lo evalúan de nuevo con el título nuevo. Cuenta como tu única corrección y reenvío. Si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal.",
 };
 
-export default function CambioTitulo({ actor, alternativaReenvio = false }) {
+export default function CambioTitulo({ actor, alternativaReenvio = false, enPestana = false }) {
   const aviso = useAviso();
   const [protocolo, setProtocolo] = useState(null);
   const [solicitudes, setSolicitudes] = useState([]);
@@ -271,6 +271,26 @@ export default function CambioTitulo({ actor, alternativaReenvio = false }) {
       )}
     </>
   );
+
+  if (alternativaReenvio && enPestana) {
+    return (
+      <div className="min-w-0">
+        <div className="flex items-center gap-3">
+          <span className={claseIconoSecundario}>
+            <IconoDocumento className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className={claseTituloSecundario}>¿Tus sinodales pidieron cambiar el título?</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Solicitar cambio de título sustituye tu única oportunidad de corrección y reenvío normal.
+            </p>
+          </div>
+        </div>
+
+        {contenido}
+      </div>
+    );
+  }
 
   if (alternativaReenvio) {
     return (

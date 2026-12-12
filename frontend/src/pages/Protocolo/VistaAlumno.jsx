@@ -28,7 +28,7 @@ const ESTADOS = {
 // `onEnviado` avisa a la pantalla cuando el alumno sube evidencia nueva: su
 // elegibilidad vigente pasa a "en revisión" y el registro de protocolo debe
 // recargarse.
-export default function VistaAlumno({ actor, onEnviado }) {
+export default function VistaAlumno({ actor, onEnviado, sinPlegar = false }) {
   const aviso = useAviso();
   const externa = actor?.procedencia === "externa";
   const nombreEvidencia = externa ? "carta de participación" : "kárdex";
@@ -84,9 +84,9 @@ export default function VistaAlumno({ actor, onEnviado }) {
   }
 
   const ultima = historial?.[0];
-  // Ya elegible: la sección se pliega (con su estado en el título) para que no
-  // compita con el protocolo; se puede abrir para ver el historial o subir otra.
-  const plegada = ultima?.estado === "elegible";
+  // Ya elegible: la sección se pliega (con su estado en el título) salvo cuando
+  // ya vive dentro de su propia pestaña.
+  const plegada = !sinPlegar && ultima?.estado === "elegible";
 
   const contenido = (
     <>

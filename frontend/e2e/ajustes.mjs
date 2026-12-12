@@ -297,13 +297,13 @@ await ctx.close();
 
 ({ ctx, page } = await abrir(browser, "diego.torres@alumno.ipn.mx", "AlumnoDemo1"));
 await page.goto(`${BASE}/panel/protocolo`);
-// Ya es elegible: la sección de elegibilidad aparece plegada y se abre.
-const elegibilidad = page.locator("details").filter({ has: page.getByRole("heading", { name: "Elegibilidad para Trabajo Terminal" }) });
-await elegibilidad.waitFor();
-check(!(await page.getByText(/Solicita tu kárdex con anticipación/).isVisible()), "con elegibilidad vigente la sección está plegada");
-await elegibilidad.locator("summary").click();
+// Ya es elegible: la elegibilidad vive en su propia pestaña y no estorba al resumen.
+const tabElegibilidad = page.getByRole("tab", { name: "Elegibilidad" });
+await tabElegibilidad.waitFor();
+check(!(await page.getByText(/Solicita tu kárdex con anticipación/).isVisible()), "con elegibilidad vigente la sección no aparece en la pestaña principal");
+await tabElegibilidad.click();
 await page.getByText(/Solicita tu kárdex con anticipación/).waitFor();
-check(await page.getByText(/Solicita tu kárdex con anticipación/).isVisible(), "el alumno de ESCOM ve el aviso del kárdex al abrirla");
+check(await page.getByText(/Solicita tu kárdex con anticipación/).isVisible(), "el alumno de ESCOM ve el aviso del kárdex al abrir la pestaña Elegibilidad");
 await ctx.close();
 
 console.log("F. móvil 390 px");
