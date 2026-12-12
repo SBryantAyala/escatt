@@ -181,7 +181,7 @@ export default function VistaAlumno({ actor, onEnviado }) {
                     <span className="font-semibold text-slate-800">Periodo {r.periodo}</span>
                     <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">Enviado el {formatearFecha(r.creado_en)}</p>
+                  <p className="mt-1 text-sm text-slate-600">Enviado el {formatearFecha(r.creado_en)}</p>
                   {r.estado === "no_elegible" && r.motivo && (
                     <p className="mt-2 text-sm text-red-700">
                       <span className="font-semibold">Motivo: </span>

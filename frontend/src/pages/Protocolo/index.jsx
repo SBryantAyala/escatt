@@ -177,13 +177,15 @@ export default function ProtocoloPage({ actor }) {
   // Cambia cuando el alumno registra su protocolo, se sale de su equipo o sube
   // evidencia de elegibilidad, para recargar las secciones que dependen de eso.
   const [version, setVersion] = useState(0);
-  const [protocoloActual, setProtocoloActual] = useState(null);
+  const [protocoloActual, setProtocoloActual] = useState(undefined);
 
   if (tieneRol(actor, "alumno")) {
     const soyResponsable = Boolean(protocoloActual && protocoloActual.alumno?.id === actor?.id);
     const esNoAprobadoR1 = soyResponsable && protocoloActual.estado === "no_aprobado" && protocoloActual.ronda === 1;
     const admiteOtrasSolicitudes =
       soyResponsable && ["registrado", "en_evaluacion", "aprobado"].includes(protocoloActual.estado);
+    const mostrarElegibilidad =
+      protocoloActual !== undefined && protocoloActual?.estado !== "aprobado" && protocoloActual?.estado !== "baja";
 
     return (
       <div className="space-y-8">
@@ -194,7 +196,6 @@ export default function ProtocoloPage({ actor }) {
           onSalir={() => setVersion((v) => v + 1)}
           onReenviado={() => setVersion((v) => v + 1)}
         />
-        <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />
         <RegistroProtocolo key={`registro-${version}`} onRegistrado={() => setVersion((v) => v + 1)} />
         {esNoAprobadoR1 && <CambioTitulo key={`titulo-${version}`} actor={actor} alternativaReenvio />}
         {admiteOtrasSolicitudes && (
@@ -219,6 +220,7 @@ export default function ProtocoloPage({ actor }) {
             </div>
           </details>
         )}
+        {mostrarElegibilidad && <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />}
       </div>
     );
   }

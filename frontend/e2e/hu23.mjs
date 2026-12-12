@@ -101,6 +101,7 @@ check(await page.getByText(/Si vuelve a salir no aprobado, quedarás dado de baj
 check(await page.getByText("Observaciones de la ronda anterior").count() === 1, "muestra las observaciones anteriores");
 check(await page.getByText("Documento de la ronda 1: sin documento adjunto").count() === 1, "la ronda 1 dice que no tiene documento adjunto");
 check(await page.getByRole("heading", { name: "Corrige y reenvía tu protocolo" }).count() === 0, "ya no ofrece reenviar");
+await page.getByText("Ver historial de evaluaciones").click();
 const [descarga] = await Promise.all([
   page.waitForEvent("download"),
   page.getByRole("button", { name: "Descargar documento de la ronda 2" }).click(),
@@ -145,7 +146,7 @@ await ctx.close();
 console.log("E. móvil 390 px");
 for (const [correo, password, ruta, espera] of [
   ["sebastian.dominguez@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo está en evaluación. No tienes que hacer nada por ahora."],
-  ["renata.ochoa@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Versiones enviadas"],
+  ["renata.ochoa@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Ver historial de evaluaciones"],
   ["andres.villalobos@alumno.ipn.mx", "AlumnoDemo1", "/panel/protocolo", "Tu protocolo causó baja. Consulta con la CATT los siguientes pasos."],
   ["arturo.delgado@ipn.mx", "DocenteDemo1", "/panel/protocolo?tab=evaluar", "Tu evaluación de la ronda 1:"],
 ]) {

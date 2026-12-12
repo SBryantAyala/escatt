@@ -27,11 +27,11 @@ export function ObservacionesAnteriores({ observaciones, titulo = "Observaciones
   if (!observaciones?.length) return null;
   return (
     <div className="mt-3 rounded-xl bg-slate-50 p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{titulo}</p>
+      <p className="text-sm font-semibold text-slate-700">{titulo}</p>
       <ul className="mt-2 space-y-2">
         {observaciones.map((o, i) => (
           <li key={i} className="text-sm text-slate-700">
-            <span className="font-semibold">{o.sinodal}</span>
+            <span className="font-semibold text-slate-900">{o.sinodal}</span>
             <span className="text-slate-600">
               {" "}
               ({DICTAMEN[o.dictamen] ?? o.dictamen}, ronda {o.ronda}){o.observaciones ? ": " : ""}
@@ -59,12 +59,12 @@ export function Versiones({ protocolo, mostrarResumen = false }) {
 
   return (
     <div className="mt-3 rounded-xl border border-slate-200 p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Versiones enviadas</p>
+      <p className="text-sm font-semibold text-slate-700">Versiones enviadas</p>
       <ul className="mt-2 space-y-3">
         {versiones.map((v) => (
           <li key={v.ronda} className="min-w-0 text-sm text-slate-700">
             <p>
-              <span className="font-semibold">Ronda {v.ronda}</span>
+              <span className="font-semibold text-slate-900">Ronda {v.ronda}</span>
               <span className="text-slate-600"> · enviada el {formatearFecha(v.enviado_en)}</span>
             </p>
             <p className="mt-0.5 break-words text-slate-700">«{v.titulo}»</p>
@@ -78,7 +78,7 @@ export function Versiones({ protocolo, mostrarResumen = false }) {
                 Descargar documento de la ronda {v.ronda}
               </button>
             ) : (
-              <p className="mt-1 text-xs text-slate-600">Documento de la ronda {v.ronda}: sin documento adjunto</p>
+              <p className="mt-1 text-sm text-slate-600">Documento de la ronda {v.ronda}: sin documento adjunto</p>
             )}
           </li>
         ))}
