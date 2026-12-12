@@ -4,10 +4,13 @@ import { enTransaccion, pool } from "../db/index.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
 import { ROLES_GESTION, ROLES_STAFF } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
+import { SQL_DIRECTORES } from "./protocolos.js";
+import { sqlIntegrantes } from "../lib/equipo.js";
 import {
   ESTADO_BAJA,
   ETAPAS_TT,
   FORMATO_PERIODO,
+  MAX_LOTE,
   MAX_MOTIVO_BAJA,
   SELECT_FICHA_TT,
   darAltaTT,
@@ -16,9 +19,9 @@ import {
 } from "../lib/trabajos-terminales.js";
 import { registrarBitacora } from "../lib/usuarios.js";
 
-// Módulo 3 (Cursado de TT): alta del TT inscrito, baja y consulta (HU-M3-01,
-// HU-M3-02 y HU-M3-12). El TT nace de un protocolo aprobado y hereda su equipo, sus
-// directores y sus sinodales.
+// Módulo 3 (Cursado de TT): alta del TT inscrito, alta por lote, baja y consulta
+// (HU-M3-01, HU-M3-02 y HU-M3-12). El TT nace de un protocolo aprobado y hereda
+// su equipo, sus directores y sus sinodales.
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 
@@ -66,6 +69,89 @@ router.post(
 
     if (resultado.error) return res.status(resultado.status).json({ error: resultado.error });
     return res.status(resultado.status).json(resultado.ficha);
+  }),
+);
+
+// POST /api/trabajos-terminales/lote { protocolo_ids, etapa?, periodo? }
+//   Da de alta varios protocolos aprobados con la misma etapa y el mismo
+//   periodo (HU-M3-01, alta por lote). Cada protocolo va en su propia
+//   transacción y con las mismas reglas del alta individual: uno que falle no
+//   detiene a los demás. Responde 200 con
+//     { solicitados, creados: [ficha...], fallidos: [{ protocolo_id, status, error }] }
+//   Un protocolo repetido en la lista se procesa una sola vez. Máximo MAX_LOTE.
+router.post(
+  "/lote",
+  requiereRol(...ROLES_GESTION),
+  ruta(async (req, res) => {
+    const cuerpo = req.body ?? {};
+    const lista = cuerpo.protocolo_ids;
+    if (!Array.isArray(lista) || lista.length === 0) {
+      return res.status(400).json({ error: "protocolo_ids debe ser una lista con al menos un protocolo" });
+    }
+    if (lista.length > MAX_LOTE) {
+      return res.status(400).json({ error: `Un lote admite como máximo ${MAX_LOTE} protocolos` });
+    }
+    const ids = lista.map(idPositivo);
+    if (ids.some((id) => id === null)) {
+      return res.status(400).json({ error: "protocolo_ids solo admite números enteros positivos" });
+    }
+    const { etapa, periodoIndicado, error } = leerEtapaYPeriodo(cuerpo);
+    if (error) return res.status(400).json({ error });
+
+    const unicos = [...new Set(ids)];
+    const creados = [];
+    const fallidos = [];
+    for (const protocoloId of unicos) {
+      try {
+        const r = await enTransaccion((client) =>
+          darAltaTT(client, {
+            protocoloId,
+            etapa,
+            periodoIndicado,
+            usuarioId: req.usuario.id,
+            detalle: { lote: true },
+          }),
+        );
+        if (r.error) fallidos.push({ protocolo_id: protocoloId, status: r.status, error: r.error });
+        else creados.push(r.ficha);
+      } catch (err) {
+        // Un fallo inesperado en un protocolo no tira el lote; la transacción
+        // de ese protocolo ya se deshizo.
+        console.error(`[trabajos-terminales] lote: protocolo ${protocoloId}:`, err);
+        fallidos.push({ protocolo_id: protocoloId, status: 500, error: "No se pudo procesar este protocolo" });
+      }
+    }
+    res.json({ solicitados: unicos.length, creados, fallidos });
+  }),
+);
+
+// GET /api/trabajos-terminales/aprobados-sin-tt -> protocolos aprobados que no
+// tienen un TT fuera de baja (un TT en baja no cuenta), para la lista y el
+// contador del alta por lote. El contador es la longitud de la lista.
+router.get(
+  "/aprobados-sin-tt",
+  requiereRol(...ROLES_STAFF),
+  ruta(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT p.id AS protocolo_id, p.titulo, p.periodo,
+              ${SQL_DIRECTORES} AS directores,
+              ${sqlIntegrantes("p")}
+         FROM protocolos p
+        WHERE p.estado = 'aprobado'
+          AND NOT EXISTS (
+            SELECT 1 FROM trabajos_terminales t WHERE t.protocolo_id = p.id AND t.estado <> $1)
+        ORDER BY p.titulo, p.id`,
+      [ESTADO_BAJA],
+    );
+    res.json(
+      rows.map((r) => ({
+        protocolo_id: r.protocolo_id,
+        titulo: r.titulo,
+        periodo: r.periodo,
+        integrantes: r.integrantes ?? [],
+        directores: r.directores ?? [],
+      })),
+    );
   }),
 );
 
