@@ -304,7 +304,7 @@ export default function InicioAlumno({ usuario }) {
       </section>
 
       <p className="text-center text-xs text-slate-600">
-        Próximamente podrás consultar Trabajo Terminal y Presentaciones aquí.
+        Próximamente podrás consultar Presentaciones aquí.
       </p>
     </div>
   );

@@ -164,8 +164,9 @@ export const SECCIONES = [
         ruta: "/panel/trabajo-terminal",
         etiqueta: "Trabajo Terminal",
         icono: IconoFlujo,
-        roles: ["alumno", ...ACADEMICOS],
-        proximamente: true,
+        // Alumno (su TT) y CATT (listado y alta). Docentes y presidentes de
+        // academia entran cuando se defina su vista.
+        roles: ["alumno", ...ROLES_CATT],
       },
       {
         clave: "presentaciones",
