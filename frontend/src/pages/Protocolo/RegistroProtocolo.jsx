@@ -2,13 +2,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import FechaLimiteEtapa from "../../components/FechaLimiteEtapa";
 import DialogoConfirmacion from "../../components/ui/DialogoConfirmacion";
 import Esqueleto from "../../components/ui/Esqueleto";
+import Etiqueta from "../../components/ui/Etiqueta";
 import { useAviso } from "../../components/ui/Avisos";
 import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { ordenarPorNombre } from "../../lib/directores";
-import { AZUL_MEDIO } from "../../lib/theme";
 import FormDirectorExterno from "./FormDirectorExterno";
-import { claseArchivo, claseBotonSecundario, claseIconoSecundario, claseInput, claseLabel, claseTituloSecundario } from "./estilos";
+import {
+  claseArchivo,
+  claseBotonPrimarioBase,
+  claseBotonSecundario,
+  claseFoco,
+  claseIconoSecundario,
+  claseInput,
+  claseLabel,
+  claseTituloSecundario,
+} from "./estilos";
 
 const ESTADOS_VIGENTES = ["registrado", "en_evaluacion", "aprobado"];
 const MAX_TITULO = 300;
@@ -17,7 +26,7 @@ const MAX_RESUMEN = 5000;
 // backend (lib/equipo.js); el cliente aún no confirma el máximo de alumnos.
 const MAX_COMPANEROS = 3;
 
-export default function RegistroProtocolo({ onRegistrado }) {
+export default function RegistroProtocolo({ onRegistrado, esPrincipal = false }) {
   const aviso = useAviso();
   const [vigente, setVigente] = useState(false);
   const [elegible, setElegible] = useState(false);
@@ -163,33 +172,46 @@ export default function RegistroProtocolo({ onRegistrado }) {
   return (
     <section aria-labelledby="registro-protocolo" className="min-w-0">
       <div className="flex items-center gap-3">
-        <span className={claseIconoSecundario}>
-          <IconoDocumento className="h-5 w-5" />
+        <span
+          className={
+            esPrincipal
+              ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-[#1878B6]"
+              : claseIconoSecundario
+          }
+        >
+          <IconoDocumento className={esPrincipal ? "h-6 w-6" : "h-5 w-5"} />
         </span>
-        <div>
-          <h2
-            id="registro-protocolo"
-            tabIndex={-1}
-            className={`${claseTituloSecundario} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500`}
-          >
-            Registrar protocolo
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">Registra tu protocolo de Trabajo Terminal con sus directores</p>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2
+              id="registro-protocolo"
+              tabIndex={-1}
+              className={`${esPrincipal ? "text-2xl font-bold text-slate-900" : claseTituloSecundario} ${claseFoco}`}
+            >
+              Registrar protocolo
+            </h2>
+            {elegible && (
+              <Etiqueta variante="exito">
+                {periodoElegibilidad ? `Elegible · ${periodoElegibilidad}` : "Elegible"}
+              </Etiqueta>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-slate-600">Registra tu protocolo de Trabajo Terminal con sus directores</p>
         </div>
       </div>
 
-      <FechaLimiteEtapa periodo={periodoElegibilidad} rol="alumno" protocolo={null} className="mt-4" />
+      <FechaLimiteEtapa periodo={periodoElegibilidad} rol="alumno" protocolo={null} className="mt-3" />
 
       {!elegible ? (
-        <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           Para registrar tu protocolo, la CATT debe haber dictaminado tu elegibilidad como «Elegible». Sube tu evidencia
-          en la sección de elegibilidad y espera la respuesta.
+          arriba y espera la respuesta.
         </p>
       ) : (
         <form
           onSubmit={revisar}
           noValidate
-          className={`mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 ${enviando ? "opacity-70" : ""}`}
+          className={`mt-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 ${enviando ? "opacity-70" : ""}`}
         >
           <label className="block">
             <span className={claseLabel}>Título del protocolo</span>
@@ -217,7 +239,7 @@ export default function RegistroProtocolo({ onRegistrado }) {
 
           <fieldset className="mt-4 min-w-0" disabled={enviando}>
             <legend className={claseLabel}>Equipo</legend>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-slate-600">
               El TT puede desarrollarse en equipo (Art. 4 del Documento Rector). Tú serás el responsable: registras el
               protocolo y envías las solicitudes. Agrega a tus compañeros por su correo; cada uno debe tener la
               elegibilidad vigente y no estar en otro protocolo.
@@ -273,13 +295,13 @@ export default function RegistroProtocolo({ onRegistrado }) {
                 </button>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-sm text-slate-600">
                 Llegaste al máximo de {MAX_COMPANEROS + 1} alumnos por equipo.
               </p>
             )}
           </fieldset>
 
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-sm text-slate-600">
             Un protocolo lleva uno o dos directores y al menos uno debe ser docente de ESCOM (Art. 35 y 49 del Documento
             Rector). Un director externo solo puede ser el segundo, y se muestra después de los docentes.
           </p>
@@ -374,8 +396,7 @@ export default function RegistroProtocolo({ onRegistrado }) {
           <button
             type="submit"
             disabled={enviando}
-            className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full px-6 text-sm font-bold text-white shadow-md transition hover:shadow-lg disabled:opacity-60"
-            style={{ backgroundColor: AZUL_MEDIO }}
+            className={`mt-5 inline-flex min-h-12 items-center gap-2 px-6 font-bold shadow-md hover:shadow-lg ${claseBotonPrimarioBase}`}
           >
             {enviando ? "Registrando…" : "Registrar protocolo"}
           </button>

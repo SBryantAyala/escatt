@@ -178,25 +178,43 @@ export default function ProtocoloPage({ actor }) {
   // evidencia de elegibilidad, para recargar las secciones que dependen de eso.
   const [version, setVersion] = useState(0);
   const [protocoloActual, setProtocoloActual] = useState(undefined);
+  const [estadoElegibilidad, setEstadoElegibilidad] = useState(undefined);
+
+  const onProtocoloCargado = useCallback((protocolo, elegibilidad) => {
+    setProtocoloActual(protocolo);
+    setEstadoElegibilidad(elegibilidad);
+  }, []);
 
   if (tieneRol(actor, "alumno")) {
     const soyResponsable = Boolean(protocoloActual && protocoloActual.alumno?.id === actor?.id);
     const esNoAprobadoR1 = soyResponsable && protocoloActual.estado === "no_aprobado" && protocoloActual.ronda === 1;
     const admiteOtrasSolicitudes =
       soyResponsable && ["registrado", "en_evaluacion", "aprobado"].includes(protocoloActual.estado);
+    const sinProtocoloElegible = protocoloActual === null && estadoElegibilidad === "elegible";
+    const sinProtocoloSinElegibilidad = protocoloActual === null && estadoElegibilidad !== "elegible";
     const mostrarElegibilidad =
-      protocoloActual !== undefined && protocoloActual?.estado !== "aprobado" && protocoloActual?.estado !== "baja";
+      protocoloActual !== undefined &&
+      !sinProtocoloElegible &&
+      protocoloActual?.estado !== "aprobado" &&
+      protocoloActual?.estado !== "baja";
 
     return (
       <div className="space-y-8">
         <MiProtocolo
           key={`mi-${version}`}
           actor={actor}
-          onProtocoloCargado={setProtocoloActual}
+          onProtocoloCargado={onProtocoloCargado}
           onSalir={() => setVersion((v) => v + 1)}
           onReenviado={() => setVersion((v) => v + 1)}
         />
-        <RegistroProtocolo key={`registro-${version}`} onRegistrado={() => setVersion((v) => v + 1)} />
+        {sinProtocoloSinElegibilidad && (
+          <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />
+        )}
+        <RegistroProtocolo
+          key={`registro-${version}`}
+          esPrincipal={sinProtocoloElegible}
+          onRegistrado={() => setVersion((v) => v + 1)}
+        />
         {esNoAprobadoR1 && <CambioTitulo key={`titulo-${version}`} actor={actor} alternativaReenvio />}
         {admiteOtrasSolicitudes && (
           <details className="group min-w-0 rounded-2xl border border-slate-200 bg-white">
@@ -220,7 +238,9 @@ export default function ProtocoloPage({ actor }) {
             </div>
           </details>
         )}
-        {mostrarElegibilidad && <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />}
+        {mostrarElegibilidad && !sinProtocoloSinElegibilidad && (
+          <VistaAlumno actor={actor} onEnviado={() => setVersion((v) => v + 1)} />
+        )}
       </div>
     );
   }

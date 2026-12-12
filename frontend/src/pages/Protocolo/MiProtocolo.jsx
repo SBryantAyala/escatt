@@ -32,33 +32,18 @@ const AVISO_TITULO_PENDIENTE =
   "Tienes una solicitud de cambio de título pendiente; la CATT debe resolverla antes de reenviar.";
 const TAMANO_MAXIMO = 10 * 1024 * 1024;
 
-// Lleva la vista a una sección y le pasa el foco (los encabezados destino
-// tienen tabIndex={-1}).
-function irA(id) {
-  const destino = document.getElementById(id);
-  if (!destino) return;
-  destino.scrollIntoView({ behavior: "smooth", block: "start" });
-  destino.focus({ preventScroll: true });
-}
-
 // ---------------------------------------------------------------------------
 // Qué sigue: una frase y, como máximo, una acción.
 // ---------------------------------------------------------------------------
 
 function siguientePaso(protocolo, soyResponsable, estadoElegibilidad) {
   if (!protocolo) {
-    if (estadoElegibilidad === "elegible") {
-      return { texto: "Registra tu protocolo.", accion: { etiqueta: "Ir al registro", destino: "registro-protocolo" } };
-    }
     if (estadoElegibilidad === "pendiente") {
       return {
         texto: "Tu elegibilidad está en revisión. Espera la respuesta de la CATT para registrar tu protocolo.",
       };
     }
-    return {
-      texto: "Sube tu evidencia de elegibilidad para poder registrar tu protocolo.",
-      accion: { etiqueta: "Ir a elegibilidad", destino: "elegibilidad-tt" },
-    };
+    return null;
   }
   switch (protocolo.estado) {
     case "registrado":
@@ -101,11 +86,6 @@ function QueSigue({ protocolo, soyResponsable, estadoElegibilidad }) {
           <FechaLimiteEtapa periodo={protocolo.periodo} rol="alumno" protocolo={protocolo} className="mt-2" />
         )}
       </div>
-      {paso.accion && (
-        <button type="button" onClick={() => irA(paso.accion.destino)} className={claseBotonPrimario}>
-          {paso.accion.etiqueta}
-        </button>
-      )}
     </div>
   );
 }
@@ -446,10 +426,11 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
     Promise.all([api("/api/protocolos/mio"), api("/api/cambios-titulo/mias"), api("/api/elegibilidad/mi")])
       .then(([data, mias, elegibilidad]) => {
         const lista = Array.isArray(data) ? data : [];
+        const eleg = Array.isArray(elegibilidad) ? (elegibilidad[0]?.estado ?? null) : null;
         setProtocolos(lista);
         setSolicitudesTitulo(Array.isArray(mias) ? mias : []);
-        setEstadoElegibilidad(Array.isArray(elegibilidad) ? (elegibilidad[0]?.estado ?? null) : null);
-        onProtocoloCargado?.(lista[0] ?? null);
+        setEstadoElegibilidad(eleg);
+        onProtocoloCargado?.(lista[0] ?? null, eleg);
       })
       .catch((e) => setErrorCarga(e.message));
   }, [onProtocoloCargado]);
@@ -470,9 +451,10 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
   }
   if (!protocolos) return <Esqueleto className="h-32 w-full" />;
   if (protocolos.length === 0) {
+    if (estadoElegibilidad !== "pendiente") return null;
     return (
       <section aria-labelledby="mi-protocolo" className="min-w-0">
-        <EncabezadoMiProtocolo />
+        <EncabezadoMiProtocolo compacto />
         <QueSigue protocolo={null} soyResponsable={false} estadoElegibilidad={estadoElegibilidad} />
       </section>
     );
