@@ -8,7 +8,7 @@ import { IconoDocumento } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { integrantesDe } from "../../lib/integrantes";
-import { ETIQUETA_SEGUNDA_EVALUACION } from "./estados";
+import { ESTADOS_PROTOCOLO, ETIQUETA_SEGUNDA_EVALUACION } from "./estados";
 import Integrantes from "./Integrantes";
 import { claseArchivo, claseBotonPrimario, claseBotonSecundario, claseFoco, claseInput, claseLabel } from "./estilos";
 import { ObservacionesAnteriores, Versiones } from "./Rondas";
@@ -17,35 +17,6 @@ import { ObservacionesAnteriores, Versiones } from "./Rondas";
 // primera ronda, la corrección y reenvío (HU-23).
 
 const AVISO_BAJA = "Si vuelve a salir no aprobado, quedarás dado de baja del Trabajo Terminal.";
-
-// Etiqueta y explicación de cada estado (sin repetir lo que ya dice la etiqueta).
-const ESTADOS = {
-  registrado: {
-    etiqueta: "Registrado",
-    variante: "info",
-    texto: "La CATT lo turnará a una Academia para que se asignen los sinodales.",
-  },
-  en_evaluacion: {
-    etiqueta: "En evaluación",
-    variante: "alerta",
-    texto: "Los sinodales lo están evaluando. Aquí verás el dictamen cuando haya uno.",
-  },
-  aprobado: {
-    etiqueta: "Aprobado",
-    variante: "exito",
-    texto: "Los 3 sinodales lo aprobaron. Puedes continuar con tu Trabajo Terminal.",
-  },
-  no_aprobado: {
-    etiqueta: "No aprobado",
-    variante: "peligro",
-    texto: "Al menos un sinodal lo evaluó como no aprobado.",
-  },
-  baja: {
-    etiqueta: "Baja",
-    variante: "peligro",
-    texto: "Después de corregirlo y reenviarlo, volvió a ser evaluado como no aprobado.",
-  },
-};
 
 // Ronda 2 en evaluación: ya se corrigió y reenvió (HU-23).
 const SEGUNDA_EVALUACION = {
@@ -511,7 +482,7 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
   const segunda = actual.ronda === 2 && actual.estado === "en_evaluacion";
   const estado = segunda
     ? SEGUNDA_EVALUACION
-    : (ESTADOS[actual.estado] ?? { etiqueta: actual.estado, variante: "neutro", texto: "" });
+    : (ESTADOS_PROTOCOLO[actual.estado] ?? { etiqueta: actual.estado, variante: "neutro" });
   // HU-23: uno no aprobado en la ronda 1 se puede corregir y reenviar una vez.
   const corregible = actual.estado === "no_aprobado" && actual.ronda === 1;
   const tituloPendiente = solicitudesTitulo.some((s) => s.estado === "pendiente" && s.protocolo?.id === actual.id);
@@ -641,8 +612,6 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
     );
   }
 
-  const esBaja = actual.estado === "baja";
-
   return (
     <section aria-labelledby="mi-protocolo" className="min-w-0">
       <EncabezadoMiProtocolo />
@@ -650,17 +619,7 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
 
       <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-lg font-bold text-slate-900">{actual.titulo}</p>
-            {esBaja && (
-              <p className="mt-1 text-sm text-slate-600">
-                {actual.academia ? actual.academia.nombre : "Aún sin Academia asignada"}
-                {actual.directores.length > 0
-                  ? ` · ${etiquetaDirectores(actual.directores)} ${actual.directores.map(nombreDirector).join(" · ")}`
-                  : ""}
-              </p>
-            )}
-          </div>
+          <p className="min-w-0 text-lg font-bold text-slate-900">{actual.titulo}</p>
           <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
         </div>
 
@@ -672,65 +631,21 @@ export default function MiProtocolo({ actor, onSalir, onReenviado, onProtocoloCa
           </p>
         )}
 
-        {esBaja && <p className="mt-3 text-sm text-slate-700">{estado.texto}</p>}
-
         {actual.estado === "en_evaluacion" && actual.sinodales.length > 0 && (
           <p className="mt-3 text-sm font-medium text-slate-700">
             {evaluaron} de {actual.sinodales.length} sinodales han entregado su evaluación.
           </p>
         )}
 
-        {!esBaja && (
-          <>
-            <DetallesProtocolo
-              protocolo={actual}
-              equipo={equipo}
-              responsable={responsable}
-              soyResponsable={soyResponsable}
-              puedeSalir={puedeSalir}
-              onPedirSalir={() => setConfirmarSalir(true)}
-            />
-            <HistorialEvaluaciones protocolo={actual} />
-          </>
-        )}
-
-        {esBaja && equipo.length > 1 && (
-          <div className="mt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Equipo ({equipo.length} alumnos)
-            </p>
-            <Integrantes protocolo={actual} className="mt-1" />
-            <p className="mt-1 text-sm text-slate-600">
-              {soyResponsable
-                ? "Eres el responsable: registras el protocolo y envías las solicitudes del equipo."
-                : `${responsable.nombre} es responsable del equipo y quien envía las solicitudes.`}
-            </p>
-          </div>
-        )}
-
-        {esBaja && actual.observaciones.length > 0 && (
-          <div className="mt-4 rounded-xl bg-slate-50 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Observaciones de los sinodales
-            </p>
-            <ul className="mt-2 space-y-2">
-              {actual.observaciones.map((o, i) => (
-                <li key={i} className="text-sm text-slate-700">
-                  <span className="font-semibold">{o.sinodal}</span>
-                  <span className="text-slate-600"> ({DICTAMEN[o.dictamen] ?? o.dictamen}): </span>
-                  <span className="whitespace-pre-line">{o.observaciones}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {esBaja && actual.ronda === 2 && (
-          <>
-            <ObservacionesAnteriores observaciones={actual.observaciones_anteriores} />
-            <Versiones protocolo={actual} />
-          </>
-        )}
+        <DetallesProtocolo
+          protocolo={actual}
+          equipo={equipo}
+          responsable={responsable}
+          soyResponsable={soyResponsable}
+          puedeSalir={puedeSalir}
+          onPedirSalir={() => setConfirmarSalir(true)}
+        />
+        <HistorialEvaluaciones protocolo={actual} />
       </div>
 
       <DialogoConfirmacion
