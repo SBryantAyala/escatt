@@ -4,19 +4,24 @@ import { enTransaccion, pool } from "../db/index.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
 import { ROLES_GESTION, ROLES_STAFF } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
+import { SQL_DIRECTORES } from "./protocolos.js";
+import { sqlIntegrantes } from "../lib/equipo.js";
 import {
-  ESTADOS_TT_ACTIVOS,
+  ESTADO_BAJA,
   ETAPAS_TT,
   FORMATO_PERIODO,
+  MAX_LOTE,
+  MAX_MOTIVO_BAJA,
   SELECT_FICHA_TT,
+  darAltaTT,
   obtenerTT,
   serializarTT,
 } from "../lib/trabajos-terminales.js";
 import { registrarBitacora } from "../lib/usuarios.js";
 
-// Módulo 3 (Cursado de TT): alta del TT inscrito y consulta (HU-M3-01 y
-// HU-M3-02). El TT nace de un protocolo aprobado y hereda su equipo, sus
-// directores y sus sinodales.
+// Módulo 3 (Cursado de TT): alta del TT inscrito, alta por lote, baja y consulta
+// (HU-M3-01, HU-M3-02 y HU-M3-12). El TT nace de un protocolo aprobado y hereda
+// su equipo, sus directores y sus sinodales.
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 
@@ -25,6 +30,18 @@ const texto = (v) => (typeof v === "string" ? v.trim() : "");
 function idPositivo(valor) {
   const n = Number(valor);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// Etapa (TT-I por defecto) y periodo opcional de un alta, individual o por lote.
+function leerEtapaYPeriodo(cuerpo) {
+  const etapa = cuerpo.etapa === undefined || cuerpo.etapa === null ? "TT-I" : cuerpo.etapa;
+  if (!ETAPAS_TT.includes(etapa)) return { error: `etapa debe ser una de: ${ETAPAS_TT.join(", ")}` };
+
+  const periodoIndicado = texto(cuerpo.periodo);
+  if (cuerpo.periodo != null && cuerpo.periodo !== "" && !FORMATO_PERIODO.test(periodoIndicado)) {
+    return { error: "Periodo inválido: usa año de 2 o 4 dígitos y semestre 1 o 2, por ejemplo 2026-2 o 26-2" };
+  }
+  return { etapa, periodoIndicado };
 }
 
 // POST /api/trabajos-terminales { protocolo_id, etapa?, periodo? }
@@ -43,63 +60,146 @@ router.post(
     const protocoloId = idPositivo(cuerpo.protocolo_id);
     if (!protocoloId) return res.status(400).json({ error: "protocolo_id debe ser un número entero positivo" });
 
-    const etapa = cuerpo.etapa === undefined || cuerpo.etapa === null ? "TT-I" : cuerpo.etapa;
-    if (!ETAPAS_TT.includes(etapa)) {
-      return res.status(400).json({ error: `etapa debe ser una de: ${ETAPAS_TT.join(", ")}` });
-    }
+    const { etapa, periodoIndicado, error } = leerEtapaYPeriodo(cuerpo);
+    if (error) return res.status(400).json({ error });
 
-    const periodoIndicado = texto(cuerpo.periodo);
-    if (cuerpo.periodo != null && cuerpo.periodo !== "" && !FORMATO_PERIODO.test(periodoIndicado)) {
-      return res
-        .status(400)
-        .json({ error: "Periodo inválido: usa año de 2 o 4 dígitos y semestre 1 o 2, por ejemplo 2026-2 o 26-2" });
-    }
-
-    const resultado = await enTransaccion(async (client) => {
-      // El bloqueo del protocolo serializa dos altas simultáneas del mismo equipo.
-      const { rows } = await client.query("SELECT id, estado, periodo FROM protocolos WHERE id = $1 FOR UPDATE", [
-        protocoloId,
-      ]);
-      const protocolo = rows[0];
-      if (!protocolo) return { status: 404, error: "El protocolo no existe" };
-      if (protocolo.estado !== "aprobado") {
-        return { status: 409, error: "Solo se puede dar de alta el TT de un protocolo aprobado" };
-      }
-
-      const { rows: activos } = await client.query(
-        `SELECT 1
-           FROM trabajos_terminales t
-           JOIN protocolo_integrantes ti ON ti.protocolo_id = t.protocolo_id
-          WHERE t.estado = ANY($2)
-            AND ti.alumno_id IN (SELECT alumno_id FROM protocolo_integrantes WHERE protocolo_id = $1)
-          LIMIT 1`,
-        [protocoloId, ESTADOS_TT_ACTIVOS],
-      );
-      if (activos[0]) return { status: 409, error: "El equipo ya tiene un TT activo" };
-
-      const { rows: repetido } = await client.query(
-        "SELECT 1 FROM trabajos_terminales WHERE protocolo_id = $1 AND etapa = $2",
-        [protocoloId, etapa],
-      );
-      if (repetido[0]) return { status: 409, error: `Este protocolo ya tiene un TT en la etapa ${etapa}` };
-
-      const periodo = periodoIndicado || protocolo.periodo;
-      const { rows: nuevo } = await client.query(
-        `INSERT INTO trabajos_terminales (protocolo_id, etapa, periodo, alta_por)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id`,
-        [protocoloId, etapa, periodo, req.usuario.id],
-      );
-      await registrarBitacora(client, req.usuario.id, "alta_trabajo_terminal", "trabajos_terminales", nuevo[0].id, {
-        protocolo_id: protocoloId,
-        etapa,
-        periodo,
-      });
-      return { status: 201, ficha: await obtenerTT(client, nuevo[0].id) };
-    });
+    const resultado = await enTransaccion((client) =>
+      darAltaTT(client, { protocoloId, etapa, periodoIndicado, usuarioId: req.usuario.id }),
+    );
 
     if (resultado.error) return res.status(resultado.status).json({ error: resultado.error });
     return res.status(resultado.status).json(resultado.ficha);
+  }),
+);
+
+// POST /api/trabajos-terminales/lote { protocolo_ids, etapa?, periodo? }
+//   Da de alta varios protocolos aprobados con la misma etapa y el mismo
+//   periodo (HU-M3-01, alta por lote). Cada protocolo va en su propia
+//   transacción y con las mismas reglas del alta individual: uno que falle no
+//   detiene a los demás. Responde 200 con
+//     { solicitados, creados: [ficha...], fallidos: [{ protocolo_id, status, error }] }
+//   Un protocolo repetido en la lista se procesa una sola vez. Máximo MAX_LOTE.
+router.post(
+  "/lote",
+  requiereRol(...ROLES_GESTION),
+  ruta(async (req, res) => {
+    const cuerpo = req.body ?? {};
+    const lista = cuerpo.protocolo_ids;
+    if (!Array.isArray(lista) || lista.length === 0) {
+      return res.status(400).json({ error: "protocolo_ids debe ser una lista con al menos un protocolo" });
+    }
+    if (lista.length > MAX_LOTE) {
+      return res.status(400).json({ error: `Un lote admite como máximo ${MAX_LOTE} protocolos` });
+    }
+    const ids = lista.map(idPositivo);
+    if (ids.some((id) => id === null)) {
+      return res.status(400).json({ error: "protocolo_ids solo admite números enteros positivos" });
+    }
+    const { etapa, periodoIndicado, error } = leerEtapaYPeriodo(cuerpo);
+    if (error) return res.status(400).json({ error });
+
+    const unicos = [...new Set(ids)];
+    const creados = [];
+    const fallidos = [];
+    for (const protocoloId of unicos) {
+      try {
+        const r = await enTransaccion((client) =>
+          darAltaTT(client, {
+            protocoloId,
+            etapa,
+            periodoIndicado,
+            usuarioId: req.usuario.id,
+            detalle: { lote: true },
+          }),
+        );
+        if (r.error) fallidos.push({ protocolo_id: protocoloId, status: r.status, error: r.error });
+        else creados.push(r.ficha);
+      } catch (err) {
+        // Un fallo inesperado en un protocolo no tira el lote; la transacción
+        // de ese protocolo ya se deshizo.
+        console.error(`[trabajos-terminales] lote: protocolo ${protocoloId}:`, err);
+        fallidos.push({ protocolo_id: protocoloId, status: 500, error: "No se pudo procesar este protocolo" });
+      }
+    }
+    res.json({ solicitados: unicos.length, creados, fallidos });
+  }),
+);
+
+// GET /api/trabajos-terminales/aprobados-sin-tt -> protocolos aprobados que no
+// tienen un TT fuera de baja (un TT en baja no cuenta), para la lista y el
+// contador del alta por lote. El contador es la longitud de la lista.
+router.get(
+  "/aprobados-sin-tt",
+  requiereRol(...ROLES_STAFF),
+  ruta(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT p.id AS protocolo_id, p.titulo, p.periodo,
+              ${SQL_DIRECTORES} AS directores,
+              ${sqlIntegrantes("p")}
+         FROM protocolos p
+        WHERE p.estado = 'aprobado'
+          AND NOT EXISTS (
+            SELECT 1 FROM trabajos_terminales t WHERE t.protocolo_id = p.id AND t.estado <> $1)
+        ORDER BY p.titulo, p.id`,
+      [ESTADO_BAJA],
+    );
+    res.json(
+      rows.map((r) => ({
+        protocolo_id: r.protocolo_id,
+        titulo: r.titulo,
+        periodo: r.periodo,
+        integrantes: r.integrantes ?? [],
+        directores: r.directores ?? [],
+      })),
+    );
+  }),
+);
+
+// POST /api/trabajos-terminales/:id/baja { motivo }
+//   Da de baja un TT: cambia su estado a "baja" con el motivo (obligatorio,
+//   hasta MAX_MOTIVO_BAJA caracteres), quién y cuándo; la fila no se borra. Solo
+//   el Secretario Ejecutivo y el personal auxiliar. Tras la baja el equipo puede
+//   inscribir de nuevo esa etapa.
+//   400 sin motivo; 404 si el TT no existe; 409 si ya está en baja.
+router.post(
+  "/:id/baja",
+  requiereRol(...ROLES_GESTION),
+  ruta(async (req, res) => {
+    const id = idPositivo(req.params.id);
+    if (!id) return res.status(400).json({ error: "id debe ser un número entero positivo" });
+
+    const motivo = texto((req.body ?? {}).motivo);
+    if (!motivo) return res.status(400).json({ error: "El motivo de la baja es obligatorio" });
+    if (motivo.length > MAX_MOTIVO_BAJA) {
+      return res.status(400).json({ error: `El motivo admite como máximo ${MAX_MOTIVO_BAJA} caracteres` });
+    }
+
+    const resultado = await enTransaccion(async (client) => {
+      const { rows } = await client.query(
+        "SELECT id, protocolo_id, etapa, estado FROM trabajos_terminales WHERE id = $1 FOR UPDATE",
+        [id],
+      );
+      const tt = rows[0];
+      if (!tt) return { status: 404, error: "El TT no existe" };
+      if (tt.estado === ESTADO_BAJA) return { status: 409, error: "El TT ya está dado de baja" };
+
+      await client.query(
+        `UPDATE trabajos_terminales
+            SET estado = $2, baja_motivo = $3, baja_por = $4, baja_en = now()
+          WHERE id = $1`,
+        [id, ESTADO_BAJA, motivo, req.usuario.id],
+      );
+      await registrarBitacora(client, req.usuario.id, "baja_trabajo_terminal", "trabajos_terminales", id, {
+        protocolo_id: tt.protocolo_id,
+        etapa: tt.etapa,
+        estado_anterior: tt.estado,
+        motivo,
+      });
+      return { status: 200, ficha: await obtenerTT(client, id) };
+    });
+
+    if (resultado.error) return res.status(resultado.status).json({ error: resultado.error });
+    return res.json(resultado.ficha);
   }),
 );
 
@@ -116,7 +216,8 @@ router.get(
         ORDER BY t.alta_en DESC, t.id DESC`,
       [req.usuario.id],
     );
-    res.json(rows.map(serializarTT));
+    // El alumno ve que su TT está en baja pero no el motivo.
+    res.json(rows.map((r) => serializarTT(r, { publico: true })));
   }),
 );
 
@@ -150,7 +251,7 @@ router.get(
         ORDER BY t.alta_en DESC, t.id DESC`,
       valores,
     );
-    res.json(rows.map(serializarTT));
+    res.json(rows.map((r) => serializarTT(r)));
   }),
 );
 
