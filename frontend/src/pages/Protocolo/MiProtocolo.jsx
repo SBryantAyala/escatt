@@ -6,17 +6,19 @@ import Etiqueta from "../../components/ui/Etiqueta";
 import Pestanas from "../../components/ui/Pestanas";
 import { useAviso } from "../../components/ui/Avisos";
 import {
+  IconoAcademia,
   IconoAlerta,
   IconoCandado,
   IconoDocumento,
   IconoEditar,
+  IconoFlujo,
   IconoSubir,
+  IconoUsuarios,
 } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { etiquetaDirectores, nombreDirector } from "../../lib/directores";
 import { integrantesDe } from "../../lib/integrantes";
 import { ESTADOS_PROTOCOLO, ETIQUETA_SEGUNDA_EVALUACION } from "./estados";
-import Integrantes from "./Integrantes";
 import {
   claseBotonPrimario,
   claseBotonSecundario,
@@ -48,6 +50,15 @@ function formatearTamano(bytes) {
   if (!bytes) return "";
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function iniciales(nombre = "") {
+  return nombre
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
 }
 
 // ---------------------------------------------------------------------------
@@ -522,47 +533,135 @@ function PanelDetalles({
   mostrarLineaAvance = false,
 }) {
   return (
-    <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700">
-      <div>
-        <h3 className="text-base font-bold text-slate-900">Academia y dirección</h3>
-        <p className="mt-1.5 text-slate-700">
-          {protocolo.academia ? protocolo.academia.nombre : "Aún sin Academia asignada"}
-        </p>
-        {protocolo.directores.length > 0 && (
-          <p className="mt-1 text-slate-700">
-            <span className="font-semibold text-slate-900">{etiquetaDirectores(protocolo.directores)} </span>
-            {protocolo.directores.map(nombreDirector).join(" · ")}
-          </p>
-        )}
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      {/* Cabecera de ficha del protocolo */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <p className="min-w-0 text-lg font-bold text-slate-900">{protocolo.titulo}</p>
+        {protocolo.periodo && <Etiqueta variante="info">Periodo {protocolo.periodo}</Etiqueta>}
       </div>
 
+      {/* Avance del protocolo (cuando no está en la pestaña principal) */}
       {mostrarLineaAvance && (
-        <div className="border-t border-slate-100 pt-4">
-          <h3 className="text-base font-bold text-slate-900">Avance del protocolo</h3>
-          <LineaAvance protocolo={protocolo} className="mt-2.5" />
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
+          <div className="flex items-center gap-2 text-[#0F5C8C]">
+            <IconoFlujo className="h-4 w-4 shrink-0" />
+            <h3 className="text-sm font-bold uppercase tracking-wide">Avance del protocolo</h3>
+          </div>
+          <LineaAvance protocolo={protocolo} className="mt-3" />
         </div>
       )}
 
-      {equipo.length > 1 && (
-        <div className="border-t border-slate-100 pt-4">
-          <h3 className="text-base font-bold text-slate-900">Equipo ({equipo.length} alumnos)</h3>
-          <Integrantes protocolo={protocolo} className="mt-2" />
-          <p className="mt-2 text-sm text-slate-700">
-            {soyResponsable
-              ? "Eres el responsable: registras el protocolo y envías las solicitudes del equipo."
-              : `${responsable.nombre} es responsable del equipo y quien envía las solicitudes.`}
-          </p>
-          {puedeSalir && (
-            <button
-              type="button"
-              onClick={onPedirSalir}
-              className={`mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-red-700 underline-offset-2 hover:underline ${claseFoco}`}
-            >
-              Salirme del equipo
-            </button>
-          )}
+      {/* Cuadrícula equilibrada de 2 columnas: Academia y dirección | Equipo */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
+        {/* Tarjeta 1: Academia y dirección */}
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#0F5C8C]/20 bg-white shadow-sm">
+          <div className="flex items-center gap-2 bg-[#0F5C8C] px-4 py-2.5 text-white">
+            <IconoAcademia className="h-4 w-4 shrink-0" />
+            <h3 className="text-sm font-bold">Academia y dirección</h3>
+          </div>
+          <div className="flex flex-1 flex-col gap-4 bg-[#0F5C8C]/[0.03] p-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-[#0F5C8C]">Academia asignada</p>
+              <p className="mt-1 text-base font-semibold text-slate-900">
+                {protocolo.academia ? protocolo.academia.nombre : "Aún sin Academia asignada"}
+              </p>
+            </div>
+
+            {protocolo.directores.length > 0 && (
+              <div className="border-t border-[#0F5C8C]/10 pt-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-[#0F5C8C]">
+                  {etiquetaDirectores(protocolo.directores).replace(/:$/, "")}
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {protocolo.directores.map((d, idx) => {
+                    const nombre = nombreDirector(d);
+                    return (
+                      <li
+                        key={d.id ?? d.externo_id ?? idx}
+                        className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-[#0F5C8C]"
+                        >
+                          {iniciales(d.nombre ?? nombre)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">{nombre}</p>
+                          <p className="text-sm text-slate-600">
+                            {d.externo ? "Director externo" : "Docente de ESCOM"}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
-      )}
+
+        {/* Tarjeta 2: Equipo */}
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#1878B6]/25 bg-white shadow-sm">
+          <div className="flex items-center justify-between gap-2 bg-[#1878B6] px-4 py-2.5 text-white">
+            <div className="flex items-center gap-2">
+              <IconoUsuarios className="h-4 w-4 shrink-0" />
+              <h3 className="text-sm font-bold">Equipo</h3>
+            </div>
+            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
+              {equipo.length > 1 ? `${equipo.length} alumnos` : "Individual"}
+            </span>
+          </div>
+          <div className="flex flex-1 flex-col justify-between gap-3 bg-sky-50/40 p-4">
+            <ul
+              className="space-y-2"
+              aria-label={equipo.length > 1 ? "Integrantes del equipo" : "Integrante del protocolo"}
+            >
+              {equipo.map((i) => (
+                <li
+                  key={i.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1878B6]/15 text-xs font-bold text-[#0F5C8C]"
+                    >
+                      {iniciales(i.nombre)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">{i.nombre}</p>
+                      <p className="text-sm text-slate-600">
+                        {[i.boleta, i.carrera].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                  </div>
+                  {equipo.length > 1 && i.es_responsable && <Etiqueta variante="info">Responsable</Etiqueta>}
+                </li>
+              ))}
+            </ul>
+
+            <div className="space-y-2">
+              <p className="rounded-xl bg-white/90 px-3.5 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-sky-200/80">
+                {equipo.length === 1
+                  ? "Protocolo individual: tú registras el protocolo y envías las solicitudes."
+                  : soyResponsable
+                    ? "Eres el responsable: registras el protocolo y envías las solicitudes del equipo."
+                    : `${responsable.nombre} es responsable del equipo y quien envía las solicitudes.`}
+              </p>
+              {puedeSalir && (
+                <button
+                  type="button"
+                  onClick={onPedirSalir}
+                  className={`inline-flex min-h-10 items-center rounded-full border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 transition hover:bg-red-50 ${claseFoco}`}
+                >
+                  Salirme del equipo
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
