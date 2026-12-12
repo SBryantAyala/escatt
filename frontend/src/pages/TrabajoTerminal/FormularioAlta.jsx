@@ -2,13 +2,13 @@ import { useMemo, useState } from "react";
 import { useAviso } from "../../components/ui/Avisos";
 import { api } from "../../lib/api";
 import { resumenIntegrantes } from "../../lib/integrantes";
-import { ETAPAS_TT } from "../../lib/trabajosTerminales";
+import { ETAPAS_TT, opcionesPeriodo } from "../../lib/trabajosTerminales";
 import { claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel } from "../Protocolo/estilos";
 
 // Alta del TT inscrito (HU-M3-01): solo catt_ejecutivo y catt_auxiliar. Ofrece
 // los protocolos aprobados que todavía no tienen TT; la API vuelve a validar
 // todo (protocolo aprobado, equipo sin TT activo, etapa repetida).
-export default function FormularioAlta({ protocolos, onCreado, onCancelar }) {
+export default function FormularioAlta({ protocolos, periodosUsados = [], onCreado, onCancelar }) {
   const aviso = useAviso();
   const [protocoloId, setProtocoloId] = useState("");
   const [etapa, setEtapa] = useState("TT-I");
@@ -17,12 +17,16 @@ export default function FormularioAlta({ protocolos, onCreado, onCancelar }) {
   const [enviando, setEnviando] = useState(false);
 
   const elegido = useMemo(() => protocolos.find((p) => String(p.id) === protocoloId), [protocolos, protocoloId]);
+  const periodos = useMemo(
+    () => (elegido ? opcionesPeriodo(elegido.periodo, periodosUsados) : []),
+    [elegido, periodosUsados],
+  );
 
   function elegirProtocolo(valor) {
     setProtocoloId(valor);
     setErrorProtocolo(null);
-    // El periodo sugerido es el del protocolo; la CATT lo puede cambiar (el
-    // TT-I suele inscribirse el semestre siguiente a la aprobación).
+    // El periodo sugerido es el del protocolo; la CATT puede elegir otro de la
+    // lista (el TT-I suele inscribirse el semestre siguiente a la aprobación).
     const protocolo = protocolos.find((p) => String(p.id) === valor);
     setPeriodo(protocolo?.periodo ?? "");
   }
@@ -36,7 +40,7 @@ export default function FormularioAlta({ protocolos, onCreado, onCancelar }) {
     setEnviando(true);
     try {
       const cuerpo = { protocolo_id: elegido.id, etapa };
-      if (periodo.trim()) cuerpo.periodo = periodo.trim();
+      if (periodo) cuerpo.periodo = periodo;
       await api("/api/trabajos-terminales", { method: "POST", body: cuerpo });
       aviso.exito("TT dado de alta.");
       onCreado();
@@ -100,17 +104,23 @@ export default function FormularioAlta({ protocolos, onCreado, onCancelar }) {
             <label htmlFor="alta-tt-periodo" className={claseLabel}>
               Periodo
             </label>
-            <input
+            <select
               id="alta-tt-periodo"
               value={periodo}
               onChange={(e) => setPeriodo(e.target.value)}
-              placeholder="2026-2"
               aria-describedby="alta-tt-periodo-ayuda"
-              disabled={enviando}
+              disabled={enviando || !elegido}
               className={claseInput}
-            />
+            >
+              {!elegido && <option value="">Elige primero el protocolo</option>}
+              {periodos.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
             <p id="alta-tt-periodo-ayuda" className="mt-1.5 text-xs text-slate-600">
-              Por defecto el del protocolo. Se guarda tal como lo escribas (p. ej. 2026-2).
+              Por defecto el del protocolo; también puedes elegir uno de los dos siguientes.
             </p>
           </div>
         </div>

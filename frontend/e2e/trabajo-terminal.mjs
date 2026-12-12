@@ -118,9 +118,12 @@ try {
   );
   await page.locator("#alta-tt-protocolo").selectOption(ID_INDIVIDUAL);
   check(
-    (await page.locator("#alta-tt-periodo").inputValue()) === "2026-2" &&
+    (await page.locator("#alta-tt-periodo").evaluate((el) => el.tagName)) === "SELECT" &&
+      JSON.stringify(await page.locator("#alta-tt-periodo option").allTextContents()) ===
+        JSON.stringify(["2026-2", "2027-1", "2027-2"]) &&
+      (await page.locator("#alta-tt-periodo").inputValue()) === "2026-2" &&
       (await page.locator("#alta-tt-etapa").inputValue()) === "TT-I",
-    "al elegir el protocolo propone su periodo y la etapa TT-I",
+    "al elegir el protocolo ofrece su periodo y los dos siguientes como lista, con el del protocolo elegido, y la etapa TT-I",
   );
   await page.getByRole("button", { name: "Dar de alta", exact: true }).click();
   await page.getByText("TT dado de alta.").waitFor();
@@ -155,7 +158,7 @@ try {
     "el protocolo que ya tiene TT no se vuelve a ofrecer",
   );
   await page.locator("#alta-tt-protocolo").selectOption(ID_EQUIPO);
-  await page.locator("#alta-tt-periodo").fill("27-1");
+  await page.locator("#alta-tt-periodo").selectOption("2027-1");
   await page.route("**/api/trabajos-terminales", (ruta) =>
     ruta.request().method() === "POST"
       ? ruta.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "El equipo ya tiene un TT activo" }) })
@@ -176,24 +179,24 @@ try {
   const filaEquipo = page.getByRole("row").filter({ hasText: TITULO_EQUIPO });
   await filaEquipo.waitFor();
   check(
-    (await filaEquipo.getByText("27-1", { exact: true }).count()) === 1 &&
+    (await filaEquipo.getByText("2027-1", { exact: true }).count()) === 1 &&
       (await filaEquipo.getByText(nombreDe("luisfernando.aguilar@alumno.ipn.mx")).count()) === 1 &&
-      sql(`SELECT periodo FROM trabajos_terminales WHERE protocolo_id = ${ID_EQUIPO}`) === "27-1",
-    "el periodo escrito se guarda literal y el equipo completo aparece en la fila",
+      sql(`SELECT periodo FROM trabajos_terminales WHERE protocolo_id = ${ID_EQUIPO}`) === "2027-1",
+    "el periodo elegido de la lista se guarda y el equipo completo aparece en la fila",
   );
 
   console.log("D. Filtros por periodo y etapa");
   const filas = () => page.locator("tbody tr");
   check((await filas().count()) === 2, "sin filtros hay dos TT");
-  await page.locator("#filtro-tt-periodo").selectOption("27-1");
+  await page.locator("#filtro-tt-periodo").selectOption("2027-1");
   // Al filtrar, la lista pasa por un esqueleto antes de mostrar el resultado.
   await page.getByRole("row").filter({ hasText: TITULO_EQUIPO }).waitFor();
   await page.getByRole("row").filter({ hasText: TITULO_INDIVIDUAL }).waitFor({ state: "detached" });
   const diagD = { filas: await filas().count(), textos: await filas().allTextContents() };
-  check(diagD.filas === 1 && diagD.textos[0].includes(TITULO_EQUIPO), "filtrar por periodo 27-1 deja solo ese TT");
+  check(diagD.filas === 1 && diagD.textos[0].includes(TITULO_EQUIPO), "filtrar por periodo 2027-1 deja solo ese TT");
   const periodosOfrecidos = await page.locator("#filtro-tt-periodo option").allTextContents();
   check(
-    JSON.stringify(periodosOfrecidos) === JSON.stringify(["Todos", "2026-2", "27-1"]),
+    JSON.stringify(periodosOfrecidos) === JSON.stringify(["Todos", "2026-2", "2027-1"]),
     "las opciones de periodo son los periodos existentes y no se pierden al filtrar",
   );
   await page.locator("#filtro-tt-etapa").selectOption("TTR");

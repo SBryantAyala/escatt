@@ -109,7 +109,8 @@ PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas n
 ```
 
 Cubre: sección ya sin «próximamente»; alta del TT individual y de un equipo con
-periodo propio (selector de aprobados sin TT, error junto al campo, error de la
+periodo elegido de una lista cerrada (selector de aprobados sin TT, periodo del
+protocolo y los dos siguientes, error junto al campo, error de la
 API con el formulario abierto, queda en base y bitácora); filtros por periodo y
 etapa; `catt_auxiliar` con alta y `catt_consulta` en solo lectura; el alumno ve
 su TT (etapa, estado, periodo, equipo, director y sinodales), un compañero de

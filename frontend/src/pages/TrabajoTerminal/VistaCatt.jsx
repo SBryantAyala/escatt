@@ -22,6 +22,7 @@ export default function VistaCatt({ actor }) {
   const [errorCarga, setErrorCarga] = useState(null);
   const [alta, setAlta] = useState(false);
   const [aprobados, setAprobados] = useState([]);
+  const [periodosUsados, setPeriodosUsados] = useState([]);
   const [preparandoAlta, setPreparandoAlta] = useState(false);
 
   const cargar = useCallback(() => {
@@ -57,6 +58,7 @@ export default function VistaCatt({ actor }) {
       ]);
       const conTT = new Set(inscritos.map((t) => t.protocolo_id));
       setAprobados(protocolos.filter((p) => !conTT.has(p.id)));
+      setPeriodosUsados([...new Set(inscritos.map((t) => t.periodo))]);
       setAlta(true);
     } catch (e) {
       setErrorCarga(e.message);
@@ -92,6 +94,7 @@ export default function VistaCatt({ actor }) {
       {puedeGestionar && alta && (
         <FormularioAlta
           protocolos={aprobados}
+          periodosUsados={periodosUsados}
           onCancelar={() => setAlta(false)}
           onCreado={() => {
             setAlta(false);
