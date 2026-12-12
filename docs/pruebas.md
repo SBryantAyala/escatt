@@ -96,3 +96,22 @@ SECCIONES=AB node pruebas/trabajos-terminales.mjs          # solo algunas
 | G | «mi TT»: responsable y compañeros ven el del equipo, alumno sin TT recibe `[]`, otros roles 403 |
 | H | listado de la CATT (incluye consulta), orden, filtros por periodo y etapa, combinados, 403 |
 | I | tres altas simultáneas del mismo protocolo: solo una procede |
+
+### Interfaz del Módulo 3 (27 verificaciones)
+
+Necesita la API y Vite levantados y `psql` con las variables `PG*` apuntando a la
+base de pruebas recién sembrada. Los TT que crea y el estado del protocolo que
+modifica se deshacen al terminar.
+
+```bash
+cd frontend
+PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas node e2e/trabajo-terminal.mjs
+```
+
+Cubre: sección ya sin «próximamente»; alta del TT individual y de un equipo con
+periodo propio (selector de aprobados sin TT, error junto al campo, error de la
+API con el formulario abierto, queda en base y bitácora); filtros por periodo y
+etapa; `catt_auxiliar` con alta y `catt_consulta` en solo lectura; el alumno ve
+su TT (etapa, estado, periodo, equipo, director y sinodales), un compañero de
+equipo ve el mismo, y sin TT hay estado vacío; docente sin rol CATT recibe
+«Acceso denegado»; 390 px sin desborde horizontal.
