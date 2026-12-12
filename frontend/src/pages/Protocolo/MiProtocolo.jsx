@@ -184,7 +184,7 @@ function LineaAvance({ protocolo, className = "mt-4" }) {
 // «Editar») y/o sube el protocolo corregido en PDF, y lo reenvía una sola vez.
 // ---------------------------------------------------------------------------
 
-function FormularioReenvio({ protocolo, onReenviado }) {
+function FormularioReenvio({ protocolo, observaciones, onReenviado }) {
   const aviso = useAviso();
   const entrada = useRef(null);
   const textareaRef = useRef(null);
@@ -296,167 +296,184 @@ function FormularioReenvio({ protocolo, onReenviado }) {
   const ayudaResumenId = `${idBase}-ayuda-resumen`;
 
   return (
-    <form onSubmit={revisar} noValidate className="mt-3 space-y-3.5">
-      {/* Bloque 1: Resumen (bloqueado por defecto hasta pulsar Editar) */}
-      <div className="rounded-xl border border-slate-200 bg-white p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor={`${idBase}-resumen`} className="text-sm font-semibold text-slate-900">
-              Resumen u objetivo corregido
-            </label>
-            {editandoResumen ? (
-              <Etiqueta variante="info">Editando</Etiqueta>
-            ) : resumenModificado ? (
-              <Etiqueta variante="exito">Editado ✓</Etiqueta>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">
-                <IconoCandado className="h-3.5 w-3.5" />
-                Bloqueado
-              </span>
-            )}
-          </div>
-          {!editandoResumen && (
-            <button
-              type="button"
-              onClick={iniciarEdicion}
-              disabled={enviando}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#1878B6] bg-white px-3.5 text-sm font-semibold text-[#0F5C8C] transition hover:bg-sky-50 disabled:opacity-60 ${claseFoco}`}
+    <form onSubmit={revisar} noValidate className="mt-4 space-y-4">
+      {/* Fila superior equilibrada: observaciones a la izquierda, resumen a la derecha */}
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
+        <div className="flex min-w-0 flex-col rounded-2xl border border-[#0F5C8C]/20 bg-[#0F5C8C]/[0.03] p-4">
+          <ListaObservacionesCorreccion
+            observaciones={observaciones}
+            titulo="Lo que debes corregir"
+            compacto
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3
+              id={`corregir-${protocolo.id}`}
+              tabIndex={-1}
+              className={`text-sm font-bold uppercase tracking-wide text-slate-800 ${claseFoco}`}
             >
-              <IconoEditar className="h-4 w-4" />
-              Editar
-            </button>
+              Corrige y reenvía tu protocolo
+            </h3>
+            <div className="flex items-center gap-2">
+              {editandoResumen ? (
+                <Etiqueta variante="info">Editando</Etiqueta>
+              ) : resumenModificado ? (
+                <Etiqueta variante="exito">Editado ✓</Etiqueta>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">
+                  <IconoCandado className="h-3.5 w-3.5" />
+                  Bloqueado
+                </span>
+              )}
+              {!editandoResumen && (
+                <button
+                  type="button"
+                  onClick={iniciarEdicion}
+                  disabled={enviando}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#1878B6] bg-white px-3.5 text-sm font-semibold text-[#0F5C8C] transition hover:bg-sky-50 disabled:opacity-60 ${claseFoco}`}
+                >
+                  <IconoEditar className="h-4 w-4" />
+                  Editar
+                </button>
+              )}
+            </div>
+          </div>
+
+          <label htmlFor={`${idBase}-resumen`} className="mt-2.5 block text-sm font-semibold text-slate-900">
+            Resumen u objetivo corregido
+          </label>
+          <p id={ayudaResumenId} className="mt-0.5 text-sm text-slate-600">
+            {editandoResumen
+              ? "Modifica el texto para atender las observaciones y pulsa «Guardar resumen»."
+              : resumenModificado
+                ? "Resumen actualizado listo para reenviar."
+                : "Versión anterior bloqueada. Pulsa «Editar» para modificarla."}
+          </p>
+
+          <textarea
+            ref={textareaRef}
+            id={`${idBase}-resumen`}
+            value={resumenActual}
+            readOnly={!editandoResumen}
+            onChange={(e) => {
+              if (!editandoResumen) return;
+              setError(null);
+              setBorradorResumen(e.target.value);
+            }}
+            rows={editandoResumen ? 4 : 3}
+            maxLength={MAX_RESUMEN}
+            disabled={enviando}
+            aria-describedby={error ? `${ayudaResumenId} ${idBase}-error` : ayudaResumenId}
+            className={
+              editandoResumen
+                ? `mt-2 flex-1 ${claseInput}`
+                : "mt-2 w-full flex-1 cursor-not-allowed resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 outline-none"
+            }
+          />
+
+          {editandoResumen && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={guardarResumenLocal}
+                disabled={enviando}
+                className={`inline-flex min-h-10 items-center rounded-full bg-[#0F5C8C] px-4 text-sm font-semibold text-white transition hover:bg-[#0D223A] disabled:opacity-60 ${claseFoco}`}
+              >
+                Guardar resumen
+              </button>
+              <button type="button" onClick={cancelarEdicion} disabled={enviando} className={claseBotonSecundario}>
+                Cancelar
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Fila inferior equilibrada: subida de PDF a la izquierda, nota y envío a la derecha */}
+      <div className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/50 p-4 lg:grid-cols-2 lg:items-center">
+        <div className="min-w-0">
+          <label htmlFor={`${idBase}-archivo`} className="mb-1.5 block text-sm font-semibold text-slate-900">
+            Protocolo corregido, opcional (PDF, máx. 10 MB)
+          </label>
+          <input
+            ref={entrada}
+            id={`${idBase}-archivo`}
+            type="file"
+            accept="application/pdf,.pdf"
+            disabled={enviando}
+            aria-describedby={`${idBase}-ayuda`}
+            onChange={(e) => seleccionarArchivo(e.target.files?.[0] ?? null)}
+            className="sr-only"
+          />
+
+          {archivo ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50/80 p-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                  <IconoDocumento className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="break-all text-sm font-semibold text-slate-900">{archivo.name}</p>
+                  <p className="text-sm text-emerald-800">PDF listo · {formatearTamano(archivo.size)}</p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <label
+                  htmlFor={`${idBase}-archivo`}
+                  className={`inline-flex min-h-9 cursor-pointer items-center rounded-full border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 ${claseFoco}`}
+                >
+                  Cambiar
+                </label>
+                <button type="button" onClick={quitarArchivo} disabled={enviando} className={claseBotonSecundario}>
+                  Quitar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <label
+              htmlFor={`${idBase}-archivo`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setArrastrando(true);
+              }}
+              onDragLeave={() => setArrastrando(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setArrastrando(false);
+                seleccionarArchivo(e.dataTransfer?.files?.[0] ?? null);
+              }}
+              className={`flex cursor-pointer items-center gap-3.5 rounded-xl border-2 border-dashed px-4 py-3 text-left transition ${
+                arrastrando
+                  ? "border-[#0F5C8C] bg-sky-100/80"
+                  : "border-[#1878B6]/50 bg-sky-50/70 hover:border-[#1878B6] hover:bg-sky-50"
+              }`}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1878B6] text-white shadow-sm">
+                <IconoSubir className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-[#0F5C8C]">Subir PDF corregido</span>
+                <span className="block text-sm text-slate-600">Haz clic aquí o arrastra tu archivo · PDF hasta 10 MB</span>
+              </span>
+            </label>
           )}
         </div>
 
-        <p id={ayudaResumenId} className="mt-1 text-sm text-slate-600">
-          {editandoResumen
-            ? "Modifica el texto para atender las observaciones y pulsa «Guardar resumen»."
-            : resumenModificado
-              ? "Resumen actualizado listo para reenviar. Puedes pulsar «Editar» si deseas hacer más ajustes."
-              : "Mostramos el resumen de tu versión anterior bloqueado. Pulsa «Editar» para modificarlo."}
-        </p>
-
-        <textarea
-          ref={textareaRef}
-          id={`${idBase}-resumen`}
-          value={resumenActual}
-          readOnly={!editandoResumen}
-          onChange={(e) => {
-            if (!editandoResumen) return;
-            setError(null);
-            setBorradorResumen(e.target.value);
-          }}
-          rows={editandoResumen ? 4 : 3}
-          maxLength={MAX_RESUMEN}
-          disabled={enviando}
-          aria-describedby={error ? `${ayudaResumenId} ${idBase}-error` : ayudaResumenId}
-          className={
-            editandoResumen
-              ? `mt-2 ${claseInput}`
-              : "mt-2 w-full cursor-not-allowed resize-none rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-medium text-slate-700 outline-none"
-          }
-        />
-
-        {editandoResumen && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={guardarResumenLocal}
-              disabled={enviando}
-              className={`inline-flex min-h-10 items-center rounded-full bg-[#0F5C8C] px-4 text-sm font-semibold text-white transition hover:bg-[#0D223A] disabled:opacity-60 ${claseFoco}`}
-            >
-              Guardar resumen
-            </button>
-            <button type="button" onClick={cancelarEdicion} disabled={enviando} className={claseBotonSecundario}>
-              Cancelar
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Bloque 2: Subida de PDF corregido con zona interactiva */}
-      <div>
-        <label htmlFor={`${idBase}-archivo`} className="mb-1.5 block text-sm font-semibold text-slate-900">
-          Protocolo corregido, opcional (PDF, máx. 10 MB)
-        </label>
-        <input
-          ref={entrada}
-          id={`${idBase}-archivo`}
-          type="file"
-          accept="application/pdf,.pdf"
-          disabled={enviando}
-          aria-describedby={`${idBase}-ayuda`}
-          onChange={(e) => seleccionarArchivo(e.target.files?.[0] ?? null)}
-          className="sr-only"
-        />
-
-        {archivo ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-                <IconoDocumento className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="break-all text-sm font-semibold text-slate-900">{archivo.name}</p>
-                <p className="text-sm text-emerald-800">PDF listo para subir · {formatearTamano(archivo.size)}</p>
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <label
-                htmlFor={`${idBase}-archivo`}
-                className={`inline-flex min-h-10 cursor-pointer items-center rounded-full border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 ${claseFoco}`}
-              >
-                Cambiar
-              </label>
-              <button type="button" onClick={quitarArchivo} disabled={enviando} className={claseBotonSecundario}>
-                Quitar
-              </button>
-            </div>
-          </div>
-        ) : (
-          <label
-            htmlFor={`${idBase}-archivo`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setArrastrando(true);
-            }}
-            onDragLeave={() => setArrastrando(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setArrastrando(false);
-              seleccionarArchivo(e.dataTransfer?.files?.[0] ?? null);
-            }}
-            className={`flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-dashed px-4 py-3.5 text-left transition ${
-              arrastrando
-                ? "border-[#0F5C8C] bg-sky-100/80"
-                : "border-[#1878B6]/50 bg-sky-50/60 hover:border-[#1878B6] hover:bg-sky-50"
-            }`}
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1878B6] text-white shadow-sm">
-              <IconoSubir className="h-5 w-5" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-[#0F5C8C]">Subir PDF corregido</span>
-              <span className="block text-sm text-slate-600">Haz clic aquí o arrastra tu archivo · PDF hasta 10 MB</span>
-            </span>
-          </label>
-        )}
-
-        <p id={`${idBase}-ayuda`} className="mt-1.5 text-sm text-slate-700">
-          El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
-        </p>
-      </div>
-
-      {error && (
-        <p id={`${idBase}-error`} role="alert" className="text-sm font-medium text-red-700">
-          {error}
-        </p>
-      )}
-
-      <div className="flex justify-end">
-        <button type="submit" disabled={enviando} className={`w-full sm:w-auto ${claseBotonPrimario}`}>
-          Reenviar protocolo
-        </button>
+        <div className="flex min-w-0 flex-col justify-between gap-3 lg:items-end lg:text-right">
+          <p id={`${idBase}-ayuda`} className="text-sm text-slate-700">
+            El título no se cambia aquí: si necesitas cambiarlo, haz una solicitud de cambio de título.
+          </p>
+          {error && (
+            <p id={`${idBase}-error`} role="alert" className="text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={enviando} className={`w-full sm:w-auto ${claseBotonPrimario}`}>
+            Reenviar protocolo
+          </button>
+        </div>
       </div>
 
       <DialogoConfirmacion
@@ -579,24 +596,24 @@ function PanelHistorial({ protocolo }) {
   );
 }
 
-function ListaObservacionesCorreccion({ observaciones, titulo }) {
+function ListaObservacionesCorreccion({ observaciones, titulo, compacto = false }) {
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 flex-1 flex-col">
       <h3 className="text-sm font-bold uppercase tracking-wide text-[#0F5C8C]">{titulo}</h3>
       {observaciones.length > 0 ? (
-        <ul className="mt-3 space-y-3">
+        <ul className={`mt-3 flex flex-1 flex-col gap-3 ${compacto ? "" : ""}`}>
           {observaciones.map((o, i) => (
             <li
               key={i}
-              className="overflow-hidden rounded-xl border border-[#0F5C8C]/25 bg-white shadow-sm"
+              className="flex flex-1 flex-col overflow-hidden rounded-xl border border-[#0F5C8C]/25 bg-white shadow-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F5C8C] px-4 py-2.5 text-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F5C8C] px-4 py-2 text-white">
                 <span className="text-sm font-bold">{o.sinodal}</span>
                 <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
                   Sinodal
                 </span>
               </div>
-              <p className="whitespace-pre-line bg-[#0F5C8C]/[0.04] p-4 text-base font-medium leading-relaxed text-[#0D223A]">
+              <p className="flex-1 whitespace-pre-line bg-white p-3.5 text-base font-medium leading-relaxed text-[#0D223A]">
                 {o.observaciones}
               </p>
             </li>
@@ -718,7 +735,7 @@ export default function MiProtocolo({
   const observacionesCorreccion = actual.observaciones.filter((o) => o.dictamen === "no_aprobado");
 
   return (
-    <section aria-labelledby="mi-protocolo" className="min-w-0 space-y-4">
+    <section aria-labelledby="mi-protocolo" className="min-w-0 space-y-3">
       <EncabezadoMiProtocolo compacto={corregible && soyResponsable} />
 
       <Pestanas pestanas={pestanas} activa={activa} onCambiar={setPestana} idBase="mi-protocolo" />
@@ -742,56 +759,59 @@ export default function MiProtocolo({
               </div>
 
               {soyResponsable && (
-                <div className="mt-3.5 flex items-start gap-3.5 rounded-xl border border-red-200 border-l-4 border-l-red-600 bg-red-50 p-3.5">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
-                    <IconoAlerta className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-base font-bold text-red-950">Tu protocolo necesita correcciones</p>
-                    <p className="mt-0.5 text-sm font-semibold text-red-800">{AVISO_BAJA}</p>
-                    <FechaLimiteEtapa
-                      periodo={actual.periodo}
-                      rol="alumno"
-                      protocolo={actual}
-                      tonoUrgente="text-red-800"
-                      className="mt-2 inline-block rounded-lg bg-white/90 px-3 py-1.5 ring-1 ring-red-200"
-                    />
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 border-l-4 border-l-red-600 bg-red-50 px-4 py-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
+                      <IconoAlerta className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-base font-bold leading-snug text-red-950">Tu protocolo necesita correcciones</p>
+                      <p className="mt-0.5 text-sm font-semibold text-red-800">{AVISO_BAJA}</p>
+                    </div>
                   </div>
+                  <FechaLimiteEtapa
+                    periodo={actual.periodo}
+                    rol="alumno"
+                    protocolo={actual}
+                    tonoUrgente="text-red-800"
+                    className="rounded-lg bg-white/90 px-3 py-1.5 ring-1 ring-red-200"
+                  />
                 </div>
               )}
 
               {soyResponsable ? (
-                <div className="mt-4 grid gap-4 lg:grid-cols-12 lg:items-start">
-                  <div className="min-w-0 lg:col-span-5">
-                    <ListaObservacionesCorreccion
-                      observaciones={observacionesCorreccion}
-                      titulo="Lo que debes corregir"
-                    />
-                  </div>
-
-                  <div className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 lg:col-span-7">
-                    <h3
-                      id={`corregir-${actual.id}`}
-                      tabIndex={-1}
-                      className={`text-base font-bold text-slate-900 ${claseFoco}`}
-                    >
-                      Corrige y reenvía tu protocolo
-                    </h3>
-                    {tituloPendiente ? (
+                tituloPendiente ? (
+                  <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-stretch">
+                    <div className="flex min-w-0 flex-col rounded-2xl border border-[#0F5C8C]/20 bg-[#0F5C8C]/[0.03] p-4">
+                      <ListaObservacionesCorreccion
+                        observaciones={observacionesCorreccion}
+                        titulo="Lo que debes corregir"
+                        compacto
+                      />
+                    </div>
+                    <div className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                      <h3
+                        id={`corregir-${actual.id}`}
+                        tabIndex={-1}
+                        className={`text-sm font-bold uppercase tracking-wide text-slate-800 ${claseFoco}`}
+                      >
+                        Corrige y reenvía tu protocolo
+                      </h3>
                       <p
                         role="alert"
                         className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-medium text-red-900"
                       >
                         {AVISO_TITULO_PENDIENTE}
                       </p>
-                    ) : (
-                      <FormularioReenvio
-                        protocolo={actual}
-                        onReenviado={() => (onReenviado ? onReenviado() : cargar())}
-                      />
-                    )}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <FormularioReenvio
+                    protocolo={actual}
+                    observaciones={observacionesCorreccion}
+                    onReenviado={() => (onReenviado ? onReenviado() : cargar())}
+                  />
+                )
               ) : (
                 <div className="mt-4">
                   <ListaObservacionesCorreccion
