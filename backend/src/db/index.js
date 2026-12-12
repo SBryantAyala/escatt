@@ -887,6 +887,54 @@ async function migrarTrabajosTerminales(client) {
   `);
 }
 
+// Módulo 3, baja de TT (HU-M3-12): la baja es un estado, nunca un borrado. El
+// índice único de (protocolo_id, etapa) pasa a ser parcial para que, tras una
+// baja, el equipo pueda tener un TT nuevo de la misma etapa. Se aplica sobre la
+// tabla ya creada por migrarTrabajosTerminales, así sirve igual para bases
+// nuevas y existentes.
+async function migrarBajaTrabajosTerminales(client) {
+  await client.query(`
+    ALTER TABLE trabajos_terminales
+      ADD COLUMN IF NOT EXISTS baja_motivo TEXT,
+      ADD COLUMN IF NOT EXISTS baja_por    INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS baja_en     TIMESTAMPTZ
+  `);
+
+  const { rows } = await client.query(
+    `SELECT pg_get_constraintdef(oid) AS definicion
+       FROM pg_constraint
+      WHERE conrelid = 'trabajos_terminales'::regclass AND conname = 'trabajos_terminales_estado_check'`,
+  );
+  if (!rows[0]?.definicion.includes("baja")) {
+    await client.query(`
+      ALTER TABLE trabajos_terminales DROP CONSTRAINT IF EXISTS trabajos_terminales_estado_check;
+      ALTER TABLE trabajos_terminales
+        ADD CONSTRAINT trabajos_terminales_estado_check CHECK (estado IN ('inscrito', 'baja'))
+    `);
+  }
+
+  await client.query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'trabajos_terminales_baja_completa') THEN
+        ALTER TABLE trabajos_terminales
+          ADD CONSTRAINT trabajos_terminales_baja_completa
+          CHECK (estado <> 'baja' OR (baja_motivo IS NOT NULL AND baja_en IS NOT NULL));
+      END IF;
+    END $$;
+
+    ALTER TABLE trabajos_terminales DROP CONSTRAINT IF EXISTS trabajos_terminales_protocolo_id_etapa_key;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS trabajos_terminales_protocolo_etapa_vigente_uidx
+      ON trabajos_terminales (protocolo_id, etapa)
+      WHERE estado <> 'baja';
+
+    -- El UNIQUE anterior también servía de índice por protocolo_id.
+    CREATE INDEX IF NOT EXISTS trabajos_terminales_protocolo_idx
+      ON trabajos_terminales (protocolo_id);
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -907,6 +955,7 @@ async function initDb() {
     await migrarReenvioProtocolo(client);
     await migrarCalendario(client);
     await migrarTrabajosTerminales(client);
+    await migrarBajaTrabajosTerminales(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",

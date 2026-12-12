@@ -4,15 +4,7 @@ import { enTransaccion, pool } from "../db/index.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
 import { ROLES_GESTION, ROLES_STAFF } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
-import {
-  ESTADOS_TT_ACTIVOS,
-  ETAPAS_TT,
-  FORMATO_PERIODO,
-  SELECT_FICHA_TT,
-  obtenerTT,
-  serializarTT,
-} from "../lib/trabajos-terminales.js";
-import { registrarBitacora } from "../lib/usuarios.js";
+import { ETAPAS_TT, FORMATO_PERIODO, SELECT_FICHA_TT, darAltaTT, serializarTT } from "../lib/trabajos-terminales.js";
 
 // Módulo 3 (Cursado de TT): alta del TT inscrito y consulta (HU-M3-01 y
 // HU-M3-02). El TT nace de un protocolo aprobado y hereda su equipo, sus
@@ -55,48 +47,9 @@ router.post(
         .json({ error: "Periodo inválido: usa año de 2 o 4 dígitos y semestre 1 o 2, por ejemplo 2026-2 o 26-2" });
     }
 
-    const resultado = await enTransaccion(async (client) => {
-      // El bloqueo del protocolo serializa dos altas simultáneas del mismo equipo.
-      const { rows } = await client.query("SELECT id, estado, periodo FROM protocolos WHERE id = $1 FOR UPDATE", [
-        protocoloId,
-      ]);
-      const protocolo = rows[0];
-      if (!protocolo) return { status: 404, error: "El protocolo no existe" };
-      if (protocolo.estado !== "aprobado") {
-        return { status: 409, error: "Solo se puede dar de alta el TT de un protocolo aprobado" };
-      }
-
-      const { rows: activos } = await client.query(
-        `SELECT 1
-           FROM trabajos_terminales t
-           JOIN protocolo_integrantes ti ON ti.protocolo_id = t.protocolo_id
-          WHERE t.estado = ANY($2)
-            AND ti.alumno_id IN (SELECT alumno_id FROM protocolo_integrantes WHERE protocolo_id = $1)
-          LIMIT 1`,
-        [protocoloId, ESTADOS_TT_ACTIVOS],
-      );
-      if (activos[0]) return { status: 409, error: "El equipo ya tiene un TT activo" };
-
-      const { rows: repetido } = await client.query(
-        "SELECT 1 FROM trabajos_terminales WHERE protocolo_id = $1 AND etapa = $2",
-        [protocoloId, etapa],
-      );
-      if (repetido[0]) return { status: 409, error: `Este protocolo ya tiene un TT en la etapa ${etapa}` };
-
-      const periodo = periodoIndicado || protocolo.periodo;
-      const { rows: nuevo } = await client.query(
-        `INSERT INTO trabajos_terminales (protocolo_id, etapa, periodo, alta_por)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id`,
-        [protocoloId, etapa, periodo, req.usuario.id],
-      );
-      await registrarBitacora(client, req.usuario.id, "alta_trabajo_terminal", "trabajos_terminales", nuevo[0].id, {
-        protocolo_id: protocoloId,
-        etapa,
-        periodo,
-      });
-      return { status: 201, ficha: await obtenerTT(client, nuevo[0].id) };
-    });
+    const resultado = await enTransaccion((client) =>
+      darAltaTT(client, { protocoloId, etapa, periodoIndicado, usuarioId: req.usuario.id }),
+    );
 
     if (resultado.error) return res.status(resultado.status).json({ error: resultado.error });
     return res.status(resultado.status).json(resultado.ficha);
@@ -116,7 +69,8 @@ router.get(
         ORDER BY t.alta_en DESC, t.id DESC`,
       [req.usuario.id],
     );
-    res.json(rows.map(serializarTT));
+    // El alumno ve que su TT está en baja pero no el motivo.
+    res.json(rows.map((r) => serializarTT(r, { publico: true })));
   }),
 );
 
@@ -150,7 +104,7 @@ router.get(
         ORDER BY t.alta_en DESC, t.id DESC`,
       valores,
     );
-    res.json(rows.map(serializarTT));
+    res.json(rows.map((r) => serializarTT(r)));
   }),
 );
 
