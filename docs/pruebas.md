@@ -97,6 +97,28 @@ SECCIONES=AB node pruebas/trabajos-terminales.mjs          # solo algunas
 | H | listado de la CATT (incluye consulta), orden, filtros por periodo y etapa, combinados, 403 |
 | I | tres altas simultáneas del mismo protocolo: solo una procede |
 
+### Baja y alta por lote del Módulo 3 (83 verificaciones)
+
+`backend/pruebas/trabajos-terminales-baja-lote.mjs` es independiente de la
+anterior y también parte de una base recién sembrada (no la corras en la misma
+base donde ya corrió `trabajos-terminales.mjs`, porque espera que no haya TT).
+
+```bash
+cd backend
+node pruebas/trabajos-terminales-baja-lote.mjs
+SECCIONES=CD node pruebas/trabajos-terminales-baja-lote.mjs   # solo algunas
+```
+
+| Sección | Qué prueba |
+|---|---|
+| A | permisos de la baja, del lote y de aprobados sin TT (401 y 403 por rol; `catt_consulta` solo lee la lista) |
+| B | aprobados sin TT: solo aprobados, orden por título, equipo y directores |
+| C | baja: validaciones (id, motivo vacío, no texto, más de 500), 404, baja feliz con motivo, actor y fecha, bitácora, baja repetida (409), la fila no se borra, el alumno no ve el motivo, el protocolo vuelve a la lista |
+| D | alta tras la baja de la misma etapa, índice único parcial y CHECK de la tabla, varias bajas de la misma etapa |
+| E | lote con válidos, inexistente, no aprobado, con TT activo y repetido; bitácora por alta; periodo propio o literal; lote del auxiliar; alumno compartido entre dos protocolos del lote |
+| F | lote vacío, sin lista, ids inválidos, etapa y periodo inválidos, 51 protocolos (400) y 50 (200) |
+| G | altas simultáneas del mismo protocolo, por lote e individual: solo una procede |
+
 ### Interfaz del Módulo 3 (27 verificaciones)
 
 Necesita la API y Vite levantados y `psql` con las variables `PG*` apuntando a la
