@@ -24,6 +24,7 @@ import PanelLayout from "./pages/Panel";
 import ProtocoloPage from "./pages/Protocolo";
 import SesionesPage from "./pages/Sesiones";
 import SesionDetalle from "./pages/Sesiones/Detalle";
+import TrabajoTerminalPage from "./pages/TrabajoTerminal";
 import SeccionProximamente from "./pages/Panel/SeccionProximamente";
 import AltaPage from "./pages/Usuarios/Alta";
 import DetallePage from "./pages/Usuarios/Detalle";
@@ -1147,6 +1148,11 @@ function ProtocoloRoute() {
   return <ProtocoloPage actor={usuario} />;
 }
 
+function TrabajoTerminalRoute() {
+  const { usuario } = useSesion();
+  return <TrabajoTerminalPage actor={usuario} />;
+}
+
 function SesionesRoute() {
   const { usuario } = useSesion();
   return <SesionesPage actor={usuario} />;
@@ -1354,7 +1360,7 @@ function AppRoutes() {
           path="trabajo-terminal"
           element={
             <RequiereRol clave="trabajo-terminal">
-              <SeccionProximamente titulo="Trabajo Terminal" descripcion={DESCRIPCION_PROXIMAMENTE} />
+              <TrabajoTerminalRoute />
             </RequiereRol>
           }
         />
