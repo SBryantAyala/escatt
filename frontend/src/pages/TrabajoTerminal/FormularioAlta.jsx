@@ -16,7 +16,7 @@ export default function FormularioAlta({ protocolos, periodosUsados = [], onCrea
   const [errorProtocolo, setErrorProtocolo] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
-  const elegido = useMemo(() => protocolos.find((p) => String(p.id) === protocoloId), [protocolos, protocoloId]);
+  const elegido = useMemo(() => protocolos.find((p) => String(p.protocolo_id) === protocoloId), [protocolos, protocoloId]);
   const periodos = useMemo(
     () => (elegido ? opcionesPeriodo(elegido.periodo, periodosUsados) : []),
     [elegido, periodosUsados],
@@ -27,7 +27,7 @@ export default function FormularioAlta({ protocolos, periodosUsados = [], onCrea
     setErrorProtocolo(null);
     // El periodo sugerido es el del protocolo; la CATT puede elegir otro de la
     // lista (el TT-I suele inscribirse el semestre siguiente a la aprobación).
-    const protocolo = protocolos.find((p) => String(p.id) === valor);
+    const protocolo = protocolos.find((p) => String(p.protocolo_id) === valor);
     setPeriodo(protocolo?.periodo ?? "");
   }
 
@@ -39,7 +39,7 @@ export default function FormularioAlta({ protocolos, periodosUsados = [], onCrea
     }
     setEnviando(true);
     try {
-      const cuerpo = { protocolo_id: elegido.id, etapa };
+      const cuerpo = { protocolo_id: elegido.protocolo_id, etapa };
       if (periodo) cuerpo.periodo = periodo;
       await api("/api/trabajos-terminales", { method: "POST", body: cuerpo });
       aviso.exito("TT dado de alta.");
@@ -77,7 +77,7 @@ export default function FormularioAlta({ protocolos, periodosUsados = [], onCrea
             >
               <option value="">Selecciona…</option>
               {protocolos.map((p) => (
-                <option key={p.id} value={p.id}>
+                <option key={p.protocolo_id} value={p.protocolo_id}>
                   {p.titulo} — {resumenIntegrantes(p, ["boleta"])}
                 </option>
               ))}
