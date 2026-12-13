@@ -69,7 +69,28 @@ async function abrir(browser, correo, password, ancho = 1280, alto = 900) {
   return { ctx, page };
 }
 
-const sinDesborde = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// Si hay desborde, imprime qué elementos sobresalen y quién es su ancestro con scroll propio.
+const sinDesborde = async (p) => {
+  const r = await p.evaluate(() => {
+    const doc = document.documentElement;
+    const culpables = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const rc = el.getBoundingClientRect();
+      if (rc.right <= window.innerWidth + 1) continue;
+      let a = el.parentElement;
+      let propio = "";
+      while (a && a !== document.body) {
+        if (/auto|hidden|scroll/.test(getComputedStyle(a).overflowX)) { propio = `${a.tagName}.${String(a.className).slice(0, 30)}`; break; }
+        a = a.parentElement;
+      }
+      culpables.push(`${el.tagName}.${String(el.className).slice(0, 50)} derecha=${Math.round(rc.right)} scroll-propio=[${propio}]`);
+    }
+    return { ok: doc.scrollWidth <= window.innerWidth, ancho: `${doc.scrollWidth}/${window.innerWidth}`, culpables: culpables.slice(0, 10) };
+  });
+  if (!r.ok) console.log(`  desborde ${r.ancho}:\n    ${r.culpables.join("\n    ")}`);
+  return r.ok;
+};
+const listado = (p) => p.getByRole("table", { name: "Trabajos terminales inscritos" });
 const idProtocolo = (titulo) => sql(`SELECT id FROM protocolos WHERE titulo = '${titulo}'`);
 const nombreDe = (correo) => sql(`SELECT nombre || ' ' || apellido_paterno FROM usuarios WHERE correo = '${correo}'`);
 
@@ -127,7 +148,7 @@ try {
   );
   await page.getByRole("button", { name: "Dar de alta", exact: true }).click();
   await page.getByText("TT dado de alta.").waitFor();
-  const fila = page.getByRole("row").filter({ hasText: TITULO_INDIVIDUAL });
+  const fila = listado(page).getByRole("row").filter({ hasText: TITULO_INDIVIDUAL });
   await fila.waitFor();
   check(
     (await fila.getByText("TT-I", { exact: true }).count()) === 1 &&
@@ -176,7 +197,7 @@ try {
   await page.unroute("**/api/trabajos-terminales");
   await page.getByRole("button", { name: "Dar de alta", exact: true }).click();
   await page.getByText("TT dado de alta.").waitFor();
-  const filaEquipo = page.getByRole("row").filter({ hasText: TITULO_EQUIPO });
+  const filaEquipo = listado(page).getByRole("row").filter({ hasText: TITULO_EQUIPO });
   await filaEquipo.waitFor();
   check(
     (await filaEquipo.getByText("2027-1", { exact: true }).count()) === 1 &&
@@ -190,8 +211,8 @@ try {
   check((await filas().count()) === 2, "sin filtros hay dos TT");
   await page.locator("#filtro-tt-periodo").selectOption("2027-1");
   // Al filtrar, la lista pasa por un esqueleto antes de mostrar el resultado.
-  await page.getByRole("row").filter({ hasText: TITULO_EQUIPO }).waitFor();
-  await page.getByRole("row").filter({ hasText: TITULO_INDIVIDUAL }).waitFor({ state: "detached" });
+  await listado(page).getByRole("row").filter({ hasText: TITULO_EQUIPO }).waitFor();
+  await listado(page).getByRole("row").filter({ hasText: TITULO_INDIVIDUAL }).waitFor({ state: "detached" });
   const diagD = { filas: await filas().count(), textos: await filas().allTextContents() };
   check(diagD.filas === 1 && diagD.textos[0].includes(TITULO_EQUIPO), "filtrar por periodo 2027-1 deja solo ese TT");
   const periodosOfrecidos = await page.locator("#filtro-tt-periodo option").allTextContents();
@@ -220,7 +241,7 @@ try {
   ({ ctx, page } = await abrir(browser, "rosamaria.beltran@ipn.mx", "PersonalDemo1"));
   await page.goto(`${BASE}/panel/trabajo-terminal`);
   await page.getByRole("heading", { name: "Trabajos Terminales" }).waitFor();
-  await page.getByRole("row").filter({ hasText: TITULO_INDIVIDUAL }).waitFor();
+  await listado(page).getByRole("row").filter({ hasText: TITULO_INDIVIDUAL }).waitFor();
   check(
     (await page.getByText("Solo lectura", { exact: true }).count()) === 1 &&
       (await page.getByRole("button", { name: "Dar de alta un TT" }).count()) === 0 &&
@@ -295,7 +316,7 @@ try {
   console.log("H. Móvil 390 px sin desborde horizontal");
   ({ ctx, page } = await abrir(browser, "karla.islas@ipn.mx", "PersonalDemo1", 390, 844));
   await page.goto(`${BASE}/panel/trabajo-terminal`);
-  await page.getByRole("row").filter({ hasText: TITULO_INDIVIDUAL }).waitFor();
+  await listado(page).getByRole("row").filter({ hasText: TITULO_INDIVIDUAL }).waitFor();
   await page.waitForTimeout(300);
   check(await sinDesborde(page), "listado de la CATT sin desborde horizontal a 390 px");
   await page.getByRole("button", { name: "Dar de alta un TT" }).click();
