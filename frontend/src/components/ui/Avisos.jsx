@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useRef, useState } from "react"
 
 // Proveedor de avisos (toasts) + hook useAviso(). Reemplaza los mensajes de
 // éxito/error fijos que vivían sueltos en cada pantalla (Academias, Mi cuenta,
-// Cambiar contraseña, Detalle). Se cierran solos a los 5s; si traen
-// `deshacer`, muestran ese botón. aria-live="polite" para que un lector de
+// Cambiar contraseña, Detalle). Se cierran solos a los 5s (o a los
+// `duracion` ms que indiquen); si traen `deshacer`, muestran ese botón. aria-live="polite" para que un lector de
 // pantalla los anuncie sin interrumpir lo que esté leyendo.
 const AvisoContext = createContext(null);
 
@@ -23,7 +23,7 @@ export function AvisoProvider({ children }) {
     (tipo, texto, opciones = {}) => {
       const id = ++contadorAviso;
       setAvisos((lista) => [...lista, { id, tipo, texto, deshacer: opciones.deshacer }]);
-      temporizadores.current[id] = setTimeout(() => cerrar(id), 5000);
+      temporizadores.current[id] = setTimeout(() => cerrar(id), opciones.duracion ?? 5000);
       return id;
     },
     [cerrar],

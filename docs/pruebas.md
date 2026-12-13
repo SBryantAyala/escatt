@@ -133,8 +133,32 @@ PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas n
 Cubre: sección ya sin «próximamente»; alta del TT individual y de un equipo con
 periodo elegido de una lista cerrada (selector de aprobados sin TT, periodo del
 protocolo y los dos siguientes, error junto al campo, error de la
-API con el formulario abierto, queda en base y bitácora); filtros por periodo y
+API con el formulario abierto, queda en base y bitácora; el selector lee la
+lista de `aprobados-sin-tt`); filtros por periodo y
 etapa; `catt_auxiliar` con alta y `catt_consulta` en solo lectura; el alumno ve
 su TT (etapa, estado, periodo, equipo, director y sinodales), un compañero de
 equipo ve el mismo, y sin TT hay estado vacío; docente sin rol CATT recibe
 «Acceso denegado»; 390 px sin desborde horizontal.
+
+### Alta por lote y baja de TT en la interfaz (40 verificaciones)
+
+Mismos requisitos que la prueba anterior (API y Vite levantados, `psql` con las
+variables `PG*` y la base recién sembrada). Para tener varios aprobados sin TT
+aprueba por SQL los protocolos 1, 2 y el de equipo; al terminar borra los TT y la
+bitácora que creó y deja los protocolos con su estado y academia originales.
+
+```bash
+cd frontend
+PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas node e2e/trabajo-terminal-baja-lote.mjs
+```
+
+| Sección | Qué prueba |
+|---|---|
+| A | el bloque «Aprobados sin TT (N)» va antes del listado, con contador, tabla, etapa, periodo (lista cerrada con «El de cada protocolo»), botón deshabilitado con 0 elegidos y el formulario individual como respaldo |
+| B | alta de dos protocolos por lote con periodo elegido: un solo aviso, el listado y el contador se actualizan, queda en base y en bitácora como lote |
+| C | lote con una falla (un protocolo deja de estar aprobado): un aviso con «Se dieron de alta 1 de 2» y el título que falló |
+| D | con 0 pendientes desaparece el bloque y queda el mensaje; el formulario individual sigue |
+| E | baja: diálogo con «Volver» y «Dar de baja», motivo obligatorio sin llamar a la API, «Volver» no cambia nada, baja con motivo, etiqueta «Baja», motivo plegado en «Ver motivo», base y bitácora, el protocolo vuelve a los aprobados sin TT |
+| F | `catt_auxiliar` da de baja y ve el bloque; `catt_consulta` no ve botones, bloque ni columna «Acciones» |
+| G | el alumno ve su TT en baja («Baja el …») sin el motivo interno |
+| H | 390 px sin desborde horizontal y sin errores de consola |
