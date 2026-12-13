@@ -128,7 +128,8 @@ try {
     "el periodo es una lista cerrada, con «El de cada protocolo» como primera opción",
   );
   check((await page.locator("#lote-tt-etapa").inputValue()) === "TT-I", "la etapa empieza en TT-I");
-  await page.screenshot({ path: `${DIR}/shots/lote-bloque.png`, fullPage: true });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${DIR}/shots/01-lote-bloque.png`, fullPage: true });
 
   console.log("B. Alta de dos protocolos por lote, con periodo elegido");
   await page.getByRole("checkbox", { name: `Elegir «${T_UNO}»` }).check();
@@ -139,6 +140,8 @@ try {
   await page.getByRole("button", { name: "Dar de alta seleccionados (2)" }).click();
   await aviso(page).filter({ hasText: "2 TT dados de alta." }).waitFor();
   check(true, "un solo aviso informa «2 TT dados de alta.»");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${DIR}/shots/02-lote-exito.png`, fullPage: true });
   await listado(page).getByRole("row").filter({ hasText: T_UNO }).waitFor();
   await listado(page).getByRole("row").filter({ hasText: T_DOS }).waitFor();
   check(true, "los dos TT aparecen en el listado sin recargar la página");
@@ -162,6 +165,8 @@ try {
   const avisoParcial = aviso(page).filter({ hasText: "Se dieron de alta 1 de 2." });
   await avisoParcial.waitFor();
   const textoParcial = await avisoParcial.innerText();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${DIR}/shots/03-lote-con-falla.png`, fullPage: true });
   check(textoParcial.includes(`«${T_EQUIPO}»`), "el aviso nombra el protocolo que falló");
   check(!textoParcial.includes(T_INDIVIDUAL), "el aviso no lista como fallido el que sí se creó");
   await listado(page).getByRole("row").filter({ hasText: T_INDIVIDUAL }).waitFor();
@@ -180,6 +185,8 @@ try {
   await aviso(page).filter({ hasText: "1 TT dado de alta." }).waitFor();
   await page.getByText("No hay protocolos aprobados pendientes de dar de alta.").waitFor();
   check((await bloque(page).count()) === 0, "con N = 0 desaparece el bloque y queda el mensaje");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${DIR}/shots/04-sin-pendientes.png`, fullPage: true });
   check(
     (await page.getByRole("button", { name: "Dar de alta un TT" }).count()) === 1,
     "el botón del formulario individual sigue ahí",
@@ -199,6 +206,7 @@ try {
   );
   await dialogo.getByRole("button", { name: "Dar de baja" }).click();
   await dialogo.getByText("Escribe el motivo de la baja.").waitFor();
+  await page.screenshot({ path: `${DIR}/shots/05a-baja-sin-motivo.png` });
   check(
     sql(`SELECT estado FROM trabajos_terminales WHERE id > ${maxTTInicial} AND protocolo_id = 1`) === "inscrito",
     "sin motivo no se llama a la API: el TT sigue inscrito y el diálogo abierto",
@@ -213,7 +221,7 @@ try {
   await dialogo.waitFor();
   check((await dialogo.locator("#baja-tt-motivo").inputValue()) === "", "al reabrir, el motivo y el error empiezan limpios");
   await dialogo.locator("#baja-tt-motivo").fill("El equipo se inscribió con otro protocolo.");
-  await page.screenshot({ path: `${DIR}/shots/baja-dialogo.png` });
+  await page.screenshot({ path: `${DIR}/shots/05b-baja-dialogo.png` });
   await dialogo.getByRole("button", { name: "Dar de baja" }).click();
   await aviso(page).filter({ hasText: "TT dado de baja." }).waitFor();
   const filaBaja = listado(page).getByRole("row").filter({ hasText: T_UNO });
@@ -226,6 +234,8 @@ try {
   const detalleMotivo = filaBaja.locator("details");
   check(!(await detalleMotivo.evaluate((d) => d.open)), "el motivo va plegado en «Ver motivo»");
   await filaBaja.getByText("Ver motivo").click();
+  await page.waitForTimeout(500);
+  await listado(page).screenshot({ path: `${DIR}/shots/06-baja-motivo.png` });
   check(
     (await filaBaja.getByText("El equipo se inscribió con otro protocolo.").isVisible()),
     "al desplegarlo se ve el motivo de la baja",
@@ -241,7 +251,8 @@ try {
   );
   await page.getByRole("heading", { name: "Aprobados sin TT (1)" }).waitFor();
   check(true, "el protocolo dado de baja vuelve a «Aprobados sin TT» y puede tener un TT nuevo");
-  await page.screenshot({ path: `${DIR}/shots/baja-listado.png`, fullPage: true });
+  await page.getByRole("heading", { name: "Trabajos Terminales" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${DIR}/shots/07-baja-listado.png` });
   await ctx.close();
 
   console.log("F. Permisos: auxiliar da de baja; consulta solo lee");
@@ -286,7 +297,7 @@ try {
     "la ficha muestra el estado «Baja»",
   );
   check((await page.getByText("Motivo interno de la CATT.").count()) === 0, "la alumna no ve el motivo interno de la baja");
-  await page.screenshot({ path: `${DIR}/shots/baja-alumno.png`, fullPage: true });
+  await page.screenshot({ path: `${DIR}/shots/08-baja-alumno.png`, fullPage: true });
   await ctx.close();
 
   console.log("H. Móvil 390 px sin desborde horizontal");
@@ -296,7 +307,7 @@ try {
   await page.waitForTimeout(300);
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   check(desborde, "listado con bloque de lote sin desborde horizontal a 390 px");
-  await page.screenshot({ path: `${DIR}/shots/lote-390.png`, fullPage: true });
+  await page.screenshot({ path: `${DIR}/shots/09-lote-390.png`, fullPage: true });
   await ctx.close();
 
   check(erroresConsola === 0 && erroresPagina === 0, "sin errores de consola ni pageerror durante todo el flujo");
