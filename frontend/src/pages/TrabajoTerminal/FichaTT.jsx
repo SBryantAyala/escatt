@@ -31,7 +31,7 @@ export default function FichaTT({ tt }) {
           </>
         }
         titulo={tt.titulo}
-        subtitulo={`Periodo ${tt.periodo} · Alta el ${formatearFecha(tt.alta_en)}`}
+        subtitulo={`Periodo ${tt.periodo} · Alta el ${formatearFecha(tt.alta_en)}${tt.baja ? ` · Baja el ${formatearFecha(tt.baja.en)}` : ""}`}
       />
       <dl className="grid gap-6 p-6 sm:grid-cols-2 sm:p-8">
         <div className="min-w-0 sm:col-span-2">

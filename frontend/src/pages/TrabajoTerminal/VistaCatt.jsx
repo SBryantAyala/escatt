@@ -8,12 +8,15 @@ import { formatearFecha } from "../../lib/fechas";
 import { nombresIntegrantes } from "../../lib/integrantes";
 import { ROLES_GESTION, tieneRol } from "../../lib/roles";
 import { ETAPAS_TT, estadoTT } from "../../lib/trabajosTerminales";
-import { claseBotonPrimario, claseBotonSecundario, claseInput, claseLabel } from "../Protocolo/estilos";
+import { claseBotonSecundario, claseInput, claseLabel } from "../Protocolo/estilos";
+import AprobadosSinTT from "./AprobadosSinTT";
+import DialogoBaja from "./DialogoBaja";
 import FormularioAlta from "./FormularioAlta";
 
 // Listado de TT inscritos para la CATT (HU-M3-02), con filtros por periodo y
-// etapa. Secretario Ejecutivo y personal auxiliar además dan de alta; Consulta
-// solo lee.
+// etapa. Secretario Ejecutivo y personal auxiliar además dan de alta (por lote
+// desde «Aprobados sin TT», o uno solo con el formulario de respaldo) y de
+// baja; Consulta solo lee.
 export default function VistaCatt({ actor }) {
   const puedeGestionar = tieneRol(actor, ...ROLES_GESTION);
   const [filtros, setFiltros] = useState({ periodo: "", etapa: "" });
@@ -21,9 +24,8 @@ export default function VistaCatt({ actor }) {
   const [periodos, setPeriodos] = useState([]);
   const [errorCarga, setErrorCarga] = useState(null);
   const [alta, setAlta] = useState(false);
-  const [aprobados, setAprobados] = useState([]);
-  const [periodosUsados, setPeriodosUsados] = useState([]);
-  const [preparandoAlta, setPreparandoAlta] = useState(false);
+  const [sinTT, setSinTT] = useState(null);
+  const [ttBaja, setTtBaja] = useState(null);
 
   const cargar = useCallback(() => {
     setLista(null);
@@ -47,25 +49,25 @@ export default function VistaCatt({ actor }) {
     cargar();
   }, [cargar]);
 
-  // El formulario se abre ya con los protocolos cargados: si no, mostraría
-  // «no hay protocolos» un instante antes de tener la lista.
-  const abrirAlta = useCallback(async () => {
-    setPreparandoAlta(true);
-    try {
-      const [protocolos, inscritos] = await Promise.all([
-        api("/api/protocolos?estado=aprobado"),
-        api("/api/trabajos-terminales"),
-      ]);
-      const conTT = new Set(inscritos.map((t) => t.protocolo_id));
-      setAprobados(protocolos.filter((p) => !conTT.has(p.id)));
-      setPeriodosUsados([...new Set(inscritos.map((t) => t.periodo))]);
-      setAlta(true);
-    } catch (e) {
-      setErrorCarga(e.message);
-    } finally {
-      setPreparandoAlta(false);
-    }
-  }, []);
+  // Los aprobados sin TT alimentan el bloque de alta por lote y el formulario
+  // de respaldo; ambos se abren ya con la lista cargada para no mostrar «no
+  // hay protocolos» un instante antes de tenerla.
+  const cargarSinTT = useCallback(() => {
+    if (!puedeGestionar) return;
+    api("/api/trabajos-terminales/aprobados-sin-tt")
+      .then((datos) => setSinTT(Array.isArray(datos) ? datos : []))
+      .catch((e) => setErrorCarga(e.message));
+  }, [puedeGestionar]);
+
+  useEffect(() => {
+    cargarSinTT();
+  }, [cargarSinTT]);
+
+  // Tras un alta, un lote o una baja cambian las dos listas.
+  const refrescar = useCallback(() => {
+    cargar();
+    cargarSinTT();
+  }, [cargar, cargarSinTT]);
 
   const hayFiltros = Boolean(filtros.periodo || filtros.etapa);
 
@@ -85,23 +87,26 @@ export default function VistaCatt({ actor }) {
           </div>
         </div>
         {puedeGestionar && !alta && (
-          <button type="button" onClick={abrirAlta} disabled={preparandoAlta} className={claseBotonPrimario}>
+          <button type="button" onClick={() => setAlta(true)} disabled={!sinTT} className={claseBotonSecundario}>
             Dar de alta un TT
           </button>
         )}
       </div>
 
-      {puedeGestionar && alta && (
+      {puedeGestionar && alta && sinTT && (
         <FormularioAlta
-          protocolos={aprobados}
-          periodosUsados={periodosUsados}
+          protocolos={sinTT}
+          periodosUsados={periodos}
           onCancelar={() => setAlta(false)}
           onCreado={() => {
             setAlta(false);
-            cargar();
+            refrescar();
           }}
         />
       )}
+
+      {puedeGestionar && sinTT && <AprobadosSinTT aprobados={sinTT} periodosUsados={periodos} onCambio={refrescar} />}
+      {puedeGestionar && !sinTT && !errorCarga && <Esqueleto className="h-24 w-full" />}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0">
@@ -148,7 +153,7 @@ export default function VistaCatt({ actor }) {
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           <p className="min-w-0 flex-1">No se pudieron cargar los trabajos terminales. {errorCarga}</p>
-          <button type="button" onClick={cargar} className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}>
+          <button type="button" onClick={refrescar} className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}>
             Reintentar
           </button>
         </div>
@@ -160,18 +165,21 @@ export default function VistaCatt({ actor }) {
         </div>
       )}
       {lista?.length > 0 && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="relative overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Trabajos terminales inscritos</caption>
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-600">
-                <th scope="col" className="py-2 pl-4 pr-4 font-medium">Trabajo</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Etapa</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Periodo</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Equipo</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Directores</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Estado</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Alta</th>
+              <tr className="border-b border-slate-200 text-slate-700">
+                <th scope="col" className="py-2 pl-4 pr-4 font-semibold">Trabajo</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Etapa</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Periodo</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Equipo</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Directores</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Estado</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Alta</th>
+                {puedeGestionar && (
+                  <th scope="col" className="py-2 pr-4 font-semibold">Acciones</th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -184,14 +192,51 @@ export default function VistaCatt({ actor }) {
                     <td className="py-3 pr-4 text-slate-700">{tt.periodo}</td>
                     <td className="py-3 pr-4 text-slate-700">{nombresIntegrantes(tt)}</td>
                     <td className="py-3 pr-4 text-slate-700">{tt.directores.map(nombreDirector).join(", ")}</td>
-                    <td className="py-3 pr-4"><Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta></td>
+                    <td className="py-3 pr-4">
+                      <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+                      {tt.baja && (
+                        <details className="mt-2 text-slate-700">
+                          <summary className="cursor-pointer font-medium text-[#0F5C8C]">Ver motivo</summary>
+                          <p className="mt-1">{tt.baja.motivo}</p>
+                          <p className="mt-1">
+                            {formatearFecha(tt.baja.en)}
+                            {tt.baja.por ? ` · ${tt.baja.por}` : ""}
+                          </p>
+                        </details>
+                      )}
+                    </td>
                     <td className="py-3 pr-4 text-slate-700">{formatearFecha(tt.alta_en)}</td>
+                    {puedeGestionar && (
+                      <td className="py-2 pr-4">
+                        {tt.estado !== "baja" && (
+                          <button
+                            type="button"
+                            onClick={() => setTtBaja(tt)}
+                            aria-label={`Dar de baja el TT «${tt.titulo}» (${tt.etapa})`}
+                            className={`${claseBotonSecundario} whitespace-nowrap border-red-200 text-red-700 hover:bg-red-50`}
+                          >
+                            Dar de baja
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+
+      {puedeGestionar && (
+        <DialogoBaja
+          tt={ttBaja}
+          onCerrar={() => setTtBaja(null)}
+          onHecha={() => {
+            setTtBaja(null);
+            refrescar();
+          }}
+        />
       )}
     </div>
   );
