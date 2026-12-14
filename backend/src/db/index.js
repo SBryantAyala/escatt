@@ -1063,6 +1063,25 @@ async function migrarSeguimientoTT(client) {
   `);
 }
 
+// Módulo 3, avances (HU-M3-04): reuniones de avance que registran el director
+// o un sinodal del TT. Cada reunión es de quien la registró.
+async function migrarAvancesTT(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS trabajos_terminales_avances (
+      id            SERIAL      PRIMARY KEY,
+      tt_id         INTEGER     NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+      docente_id    INTEGER     NOT NULL REFERENCES docentes(usuario_id),
+      fecha         DATE        NOT NULL,
+      observaciones TEXT        NOT NULL CHECK (length(btrim(observaciones)) > 0),
+      creado_en     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      editado_en    TIMESTAMPTZ
+    );
+
+    CREATE INDEX IF NOT EXISTS trabajos_terminales_avances_tt_idx
+      ON trabajos_terminales_avances (tt_id, fecha DESC, id DESC);
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -1086,6 +1105,7 @@ async function initDb() {
     await migrarBajaTrabajosTerminales(client);
     await migrarEntregaDocumentosTT(client);
     await migrarSeguimientoTT(client);
+    await migrarAvancesTT(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",

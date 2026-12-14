@@ -68,6 +68,7 @@ export const SELECT_FICHA_TT = `
          t.grupo, t.profesor_seguimiento_id, t.seguimiento_asignado_en,
          (SELECT concat_ws(' ', up.nombre, up.apellido_paterno, up.apellido_materno)
             FROM usuarios up WHERE up.id = t.profesor_seguimiento_id) AS profesor_seguimiento_nombre,
+         (SELECT count(*)::int FROM trabajos_terminales_avances av WHERE av.tt_id = t.id) AS avances_total,
          (SELECT to_char(a.fin, 'YYYY-MM-DD')
             FROM calendario_actividades a
             JOIN calendario_periodo c ON c.periodo = a.periodo
@@ -147,6 +148,7 @@ export function serializarTT(r, { publico = false } = {}) {
         : null,
       asignado_en: r.seguimiento_asignado_en ?? null,
     },
+    avances_total: r.avances_total ?? 0,
     incumplimiento:
       r.estado === ESTADO_INCUMPLIMIENTO ? { motivo: r.incumplimiento_motivo, en: r.incumplimiento_en } : null,
     integrantes: r.integrantes ?? [],
