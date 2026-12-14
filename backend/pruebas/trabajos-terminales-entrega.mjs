@@ -560,10 +560,12 @@ try {
     const segunda = await vencerTTsIncumplidos();
     verificar("es idempotente: una segunda corrida no cambia nada ni duplica la bitácora", segunda.length === 0 && (await accionesBitacora("vencimiento_trabajo_terminal", ttVencido.id)).length === previas + 1);
 
-    // Con la documentación entregada y sin validar también vence.
+    // Una entrega pendiente sigue en revisión tras pasar la fecha límite.
     await q("UPDATE trabajos_terminales SET estado = 'documentacion_entregada', incumplimiento_en = NULL, incumplimiento_motivo = NULL WHERE id = $1", [ttVencido.id]);
     const v2 = await vencerTTsIncumplidos();
-    verificar("la documentación entregada sin validar a tiempo también vence", v2.some((t) => t.id === ttVencido.id && t.anterior === "documentacion_entregada"));
+    verificar("la documentación entregada sigue pendiente", !v2.some((t) => t.id === ttVencido.id) && (await estadoTT(ttVencido.id)) === "documentacion_entregada");
+    const pendiente = (await llamar("GET", "/trabajos-terminales", tEjecutivo)).datos.find((t) => t.id === ttVencido.id);
+    verificar("la ficha señala el plazo vencido de la documentación pendiente", pendiente?.plazo_vencido === true && pendiente?.estado === "documentacion_entregada");
     // `hoy` se puede indicar: con una fecha futura vence el TT del periodo abierto que siga sin validar.
     await q("UPDATE trabajos_terminales SET estado = 'inscrito' WHERE id = $1", [tt4.id]);
     const sinEfecto = await vencerTTsIncumplidos({ hoy });
@@ -581,13 +583,15 @@ try {
     r = await llamar("GET", "/trabajos-terminales/mio", tAlejandra);
     verificar("también al consultar «mi TT»: el alumno ve el reprobado por incumplimiento", r.datos.find((t) => t.id === ttVencido.id)?.estado === "reprobado_incumplimiento" && r.datos.find((t) => t.id === ttVencido.id).puede_entregar === false);
 
-    // Aprobar o rechazar después del plazo: el TT ya venció.
+    // La CATT puede aprobar después del plazo.
     await q("UPDATE trabajos_terminales SET estado = 'documentacion_entregada', incumplimiento_en = NULL, incumplimiento_motivo = NULL WHERE id = $1", [ttVencido.id]);
     await q("INSERT INTO trabajos_terminales_entregas (tt_id, numero, reporte_archivo, reporte_nombre, reporte_bytes, acuse_archivo, acuse_nombre, acuse_bytes) VALUES ($1, 1, 'x.pdf', 'x.pdf', 1, 'y.pdf', 'y.pdf', 1)", [ttVencido.id]);
     const eV = await ultimaEntrega(ttVencido.id);
     r = await llamar("POST", `/trabajos-terminales/${ttVencido.id}/entregas/${eV.id}/aprobar`, tEjecutivo);
-    verificar("aprobar después de la fecha límite no procede (409): el TT ya venció", r.status === 409 && (await estadoTT(ttVencido.id)) === "reprobado_incumplimiento", JSON.stringify(r.datos));
+    verificar("aprobar después de la fecha límite procede (200)", r.status === 200 && (await estadoTT(ttVencido.id)) === "listo_para_presentar", JSON.stringify(r.datos));
     await q("DELETE FROM trabajos_terminales_entregas WHERE tt_id = $1", [ttVencido.id]);
+    // Restablece el escenario de incumplimiento para probar su listado y resolución.
+    await q("UPDATE trabajos_terminales SET estado = 'inscrito' WHERE id = $1", [ttVencido.id]);
 
     r = await llamar("GET", "/trabajos-terminales/incumplimientos", tConsulta);
     verificar("la CATT ve la lista de incumplimientos, incluida la consulta (200)", r.status === 200 && r.datos.some((t) => t.id === ttVencido.id) && r.datos.every((t) => t.estado === "reprobado_incumplimiento"), JSON.stringify(r.datos).slice(0, 200));

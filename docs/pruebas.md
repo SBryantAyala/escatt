@@ -119,7 +119,7 @@ SECCIONES=CD node pruebas/trabajos-terminales-baja-lote.mjs   # solo algunas
 | F | lote vacío, sin lista, ids inválidos, etapa y periodo inválidos, 51 protocolos (400) y 50 (200) |
 | G | altas simultáneas del mismo protocolo, por lote e individual: solo una procede |
 
-### Entrega y validación de la documentación del Módulo 3 (200 verificaciones)
+### Entrega y validación de la documentación del Módulo 3 (201 verificaciones)
 
 `backend/pruebas/trabajos-terminales-entrega.mjs` también parte de una base
 recién sembrada y necesita las variables `PG*` (importa y llama directo
@@ -143,7 +143,7 @@ SECCIONES=CE node pruebas/trabajos-terminales-entrega.mjs   # solo algunas
 | E | validación: solo el ejecutivo (403 al auxiliar, consulta, docente, alumno y administrador), motivo vacío o de más de 500, entrega que no es la vigente, rechazo y reentrega con historial intacto y archivos conservados, aprobar y volver a aprobar, aprobar y rechazar a la vez |
 | F | descarga: 401, quién sí (CATT, equipo, director) y quién no (alumno ajeno, otro docente, administrador: 404), archivo que falta en disco sin revelar rutas, entrega de otro TT |
 | G | visto bueno: solo el director del TT, `/dirigidos`, no cambia el estado, segundo visto bueno 409, entrega rechazada y entrega nueva sin vistos buenos |
-| H | vencimiento: `inscrito` y `documentacion_entregada` vencen, `listo_para_presentar`, sin fecha y dentro del plazo no; bitácora con actor «sistema»; idempotencia; parámetro `hoy`; se dispara al listar y en `/mio`; aprobar tras vencer 409; lista de incumplimientos; la etapa queda libre |
+| H | vencimiento: solo `inscrito` vence, `documentacion_entregada` sigue pendiente con `plazo_vencido`, `listo_para_presentar`, sin fecha y dentro del plazo no; bitácora con actor «sistema»; idempotencia; parámetro `hoy`; se dispara al listar y en `/mio`; aprobar documentación pendiente después de la fecha 200; lista de incumplimientos; la etapa queda libre |
 | I | resolver un caso (art. 59): solo el ejecutivo, motivo, otro TT activo del equipo (409), el TT vuelve a inscrito con plazo extendido, se puede entregar y validar, el vencimiento ya no lo toca |
 | J | baja en `documentacion_entregada` y `listo_para_presentar` (200), no en `reprobado_incumplimiento` (409), el alumno sigue sin ver el motivo de la baja |
 

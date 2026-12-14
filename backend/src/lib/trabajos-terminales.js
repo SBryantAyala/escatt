@@ -132,6 +132,7 @@ export function serializarTT(r, { publico = false } = {}) {
     alta_en: r.alta_en,
     baja,
     fecha_limite_entrega: fechaLimite,
+    plazo_vencido: Boolean(fechaLimite && hoyCatt() > fechaLimite && !r.exento_vencimiento),
     puede_entregar: puedeEntregar,
     plazo_extendido: r.exento_vencimiento === true,
     entregas_total: r.entregas_total ?? 0,

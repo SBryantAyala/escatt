@@ -345,11 +345,13 @@ en `entrega.vistos_buenos`; una entrega nueva empieza sin vistos buenos.
 
 ## Vencimiento automático (HU-M3-10)
 
-Cuando la fecha límite del Calendario pasa y el TT sigue en `inscrito` o en
-`documentacion_entregada` sin validar, pasa a `reprobado_incumplimiento`, con el
-motivo «No se validó la documentación antes de la fecha límite de entrega
+Cuando pasa la fecha límite del Calendario, un TT en `inscrito` pasa a
+`reprobado_incumplimiento`, con el motivo «No se entregó la documentación antes de la fecha límite de entrega
 (AAAA-MM-DD)» en `incumplimiento_motivo` y en la bitácora
 (`vencimiento_trabajo_terminal`, sin usuario y con `actor: "sistema"`).
+
+Un TT en `documentacion_entregada` sigue pendiente de validar aunque pase la fecha.
+La ficha expone `plazo_vencido` si pasó la fecha publicada y el TT carece de extensión.
 
 La función es `vencerTTsIncumplidos({ hoy })` en
 `backend/src/lib/vencimiento-tt.js`: una sola consulta atómica, **idempotente**

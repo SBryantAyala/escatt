@@ -46,7 +46,7 @@ router.post(
     const entregaId = idPositivo(req.params.entregaId);
     if (!id || !entregaId) return res.status(400).json({ error: "id y entrega deben ser números enteros positivos" });
 
-    // Si el plazo ya venció, el TT se marca antes de intentar validarlo.
+    // Actualiza los incumplimientos sin afectar las entregas pendientes.
     await vencerSinFallar();
     const resultado = await enTransaccion(async (client) => {
       const previo = await entregaPendiente(client, id, entregaId);

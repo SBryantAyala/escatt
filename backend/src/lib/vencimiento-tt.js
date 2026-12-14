@@ -1,17 +1,15 @@
 import { enTransaccion } from "../db/index.js";
 import { ETAPA_ENTREGA_TT, hoyCatt } from "./calendario.js";
-import { ESTADO_DOCUMENTACION, ESTADO_INCUMPLIMIENTO, ESTADO_INSCRITO } from "./trabajos-terminales.js";
+import { ESTADO_INCUMPLIMIENTO, ESTADO_INSCRITO } from "./trabajos-terminales.js";
 import { registrarBitacora } from "./usuarios.js";
 
 // Módulo 3: vencimiento automático de la fecha límite de entrega (HU-M3-10).
 
 export const MAX_MOTIVO_RESOLUCION = 500;
 
-// Pasa a reprobado_incumplimiento los TT que siguen en inscrito o con la
-// documentación entregada sin validar cuando ya pasó la fecha límite de la
-// entrega del Calendario de su periodo. Es idempotente: un TT ya reprobado, o
-// que la CATT validó o exentó, no se vuelve a tocar, y correrla dos veces seguidas
-// no cambia nada. Sin fecha publicada para el periodo no hace nada.
+// Solo vencen los TT inscritos sin entrega pendiente al pasar la fecha límite.
+// Una entrega pendiente sigue en revisión. La operación es idempotente y
+// respeta las extensiones y los periodos sin fecha publicada.
 // `hoy` (YYYY-MM-DD) se puede pasar en las pruebas. Devuelve los TT vencidos.
 export async function vencerTTsIncumplidos({ hoy = hoyCatt() } = {}) {
   return enTransaccion(async (client) => {
@@ -21,7 +19,7 @@ export async function vencerTTsIncumplidos({ hoy = hoyCatt() } = {}) {
            FROM trabajos_terminales t
            JOIN calendario_periodo c ON c.periodo = t.periodo AND c.publicado_en IS NOT NULL
            JOIN calendario_actividades a ON a.periodo = c.periodo AND a.etapa = $3
-          WHERE t.estado = ANY($1)
+          WHERE t.estado = $1
             AND NOT t.exento_vencimiento
             AND a.fin < $2::date
             FOR UPDATE OF t SKIP LOCKED
@@ -29,11 +27,11 @@ export async function vencerTTsIncumplidos({ hoy = hoyCatt() } = {}) {
        UPDATE trabajos_terminales t
           SET estado = $4,
               incumplimiento_en = now(),
-              incumplimiento_motivo = 'No se validó la documentación antes de la fecha límite de entrega (' || v.fecha_limite || ')'
+              incumplimiento_motivo = 'No se entregó la documentación antes de la fecha límite de entrega (' || v.fecha_limite || ')'
          FROM vencidos v
         WHERE t.id = v.id
        RETURNING t.id, t.protocolo_id, t.etapa, t.periodo, v.anterior, v.fecha_limite, t.incumplimiento_motivo`,
-      [[ESTADO_INSCRITO, ESTADO_DOCUMENTACION], hoy, ETAPA_ENTREGA_TT, ESTADO_INCUMPLIMIENTO],
+      [ESTADO_INSCRITO, hoy, ETAPA_ENTREGA_TT, ESTADO_INCUMPLIMIENTO],
     );
     for (const r of rows) {
       await registrarBitacora(client, null, "vencimiento_trabajo_terminal", "trabajos_terminales", r.id, {
