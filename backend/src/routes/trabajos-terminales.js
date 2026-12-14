@@ -24,6 +24,7 @@ import { registrarBitacora } from "../lib/usuarios.js";
 import entregaRouter from "./trabajos-terminales-entrega.js";
 import incumplimientosRouter from "./trabajos-terminales-incumplimientos.js";
 import validacionRouter from "./trabajos-terminales-validacion.js";
+import seguimientoRouter from "./trabajos-terminales-seguimiento.js";
 import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
 
 // Módulo 3 (Cursado de TT): alta del TT inscrito, alta por lote, baja y consulta
@@ -33,6 +34,8 @@ const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 // Entrega, validación, visto bueno e incumplimientos (rutas propias).
 router.use(entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter);
+// Grupo y profesor de seguimiento, avances, calificación de seguimiento y consulta.
+router.use(seguimientoRouter);
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 

@@ -65,6 +65,9 @@ export const SELECT_FICHA_TT = `
   SELECT t.id, t.protocolo_id, t.etapa, t.periodo, t.estado, t.alta_en,
          t.baja_motivo, t.baja_en,
          t.exento_vencimiento, t.incumplimiento_motivo, t.incumplimiento_en,
+         t.grupo, t.profesor_seguimiento_id, t.seguimiento_asignado_en,
+         (SELECT concat_ws(' ', up.nombre, up.apellido_paterno, up.apellido_materno)
+            FROM usuarios up WHERE up.id = t.profesor_seguimiento_id) AS profesor_seguimiento_nombre,
          (SELECT to_char(a.fin, 'YYYY-MM-DD')
             FROM calendario_actividades a
             JOIN calendario_periodo c ON c.periodo = a.periodo
@@ -136,6 +139,14 @@ export function serializarTT(r, { publico = false } = {}) {
     plazo_extendido: r.exento_vencimiento === true,
     entregas_total: r.entregas_total ?? 0,
     entrega: r.entrega ?? null,
+    // Grupo y profesor de seguimiento (HU-M3-03).
+    seguimiento: {
+      grupo: r.grupo ?? null,
+      profesor: r.profesor_seguimiento_id
+        ? { id: r.profesor_seguimiento_id, nombre: r.profesor_seguimiento_nombre }
+        : null,
+      asignado_en: r.seguimiento_asignado_en ?? null,
+    },
     incumplimiento:
       r.estado === ESTADO_INCUMPLIMIENTO ? { motivo: r.incumplimiento_motivo, en: r.incumplimiento_en } : null,
     integrantes: r.integrantes ?? [],

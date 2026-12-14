@@ -1035,6 +1035,34 @@ async function migrarEntregaDocumentosTT(client) {
   `);
 }
 
+// Módulo 3, seguimiento del TT (HU-M3-03): grupo y profesor de seguimiento.
+// Van juntos: o el TT tiene los dos o no tiene ninguno. El profesor es un
+// docente cualquiera (puede ser también director o sinodal). La historia de
+// asignaciones y reasignaciones vive en la bitácora.
+async function migrarSeguimientoTT(client) {
+  await client.query(`
+    ALTER TABLE trabajos_terminales
+      ADD COLUMN IF NOT EXISTS grupo                   TEXT,
+      ADD COLUMN IF NOT EXISTS profesor_seguimiento_id INTEGER REFERENCES docentes(usuario_id),
+      ADD COLUMN IF NOT EXISTS seguimiento_asignado_por INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS seguimiento_asignado_en  TIMESTAMPTZ
+  `);
+  const { rows } = await client.query(
+    "SELECT 1 FROM pg_constraint WHERE conrelid = 'trabajos_terminales'::regclass AND conname = 'trabajos_terminales_seguimiento_completo_check'",
+  );
+  if (!rows[0]) {
+    await client.query(`
+      ALTER TABLE trabajos_terminales
+        ADD CONSTRAINT trabajos_terminales_seguimiento_completo_check
+        CHECK ((grupo IS NULL) = (profesor_seguimiento_id IS NULL))
+    `);
+  }
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS trabajos_terminales_profesor_seguimiento_idx
+      ON trabajos_terminales (profesor_seguimiento_id)
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -1057,6 +1085,7 @@ async function initDb() {
     await migrarTrabajosTerminales(client);
     await migrarBajaTrabajosTerminales(client);
     await migrarEntregaDocumentosTT(client);
+    await migrarSeguimientoTT(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",
