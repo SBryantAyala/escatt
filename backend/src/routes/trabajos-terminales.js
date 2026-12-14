@@ -25,6 +25,7 @@ import entregaRouter from "./trabajos-terminales-entrega.js";
 import incumplimientosRouter from "./trabajos-terminales-incumplimientos.js";
 import validacionRouter from "./trabajos-terminales-validacion.js";
 import avancesRouter from "./trabajos-terminales-avances.js";
+import calificacionesRouter from "./trabajos-terminales-calificaciones.js";
 import seguimientoRouter from "./trabajos-terminales-seguimiento.js";
 import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
 
@@ -36,7 +37,7 @@ router.use(autenticar, exigeCambioResuelto);
 // Entrega, validación, visto bueno e incumplimientos (rutas propias).
 router.use(entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter);
 // Grupo y profesor de seguimiento, avances, calificación de seguimiento y consulta.
-router.use(seguimientoRouter, avancesRouter);
+router.use(seguimientoRouter, avancesRouter, calificacionesRouter);
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 

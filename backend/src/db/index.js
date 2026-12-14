@@ -1082,6 +1082,23 @@ async function migrarAvancesTT(client) {
   `);
 }
 
+// Módulo 3, calificación de seguimiento y asistencia (HU-M3-05): una fila por
+// alumno del equipo y TT. Cualquiera de los dos valores puede estar vacío
+// mientras no se capture; fuera de rango no se guarda.
+async function migrarCalificacionesSeguimientoTT(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS trabajos_terminales_seguimiento (
+      tt_id         INTEGER      NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+      alumno_id     INTEGER      NOT NULL REFERENCES alumnos(usuario_id),
+      calificacion  NUMERIC(3,1) CHECK (calificacion >= 0 AND calificacion <= 10),
+      asistencia    INTEGER      CHECK (asistencia >= 0 AND asistencia <= 100),
+      capturada_por INTEGER      REFERENCES usuarios(id) ON DELETE SET NULL,
+      actualizada_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (tt_id, alumno_id)
+    );
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -1106,6 +1123,7 @@ async function initDb() {
     await migrarEntregaDocumentosTT(client);
     await migrarSeguimientoTT(client);
     await migrarAvancesTT(client);
+    await migrarCalificacionesSeguimientoTT(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",

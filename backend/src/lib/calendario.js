@@ -29,6 +29,11 @@ export const ETAPAS_TT_CAL = Object.freeze([
 // la actividad con esta etapa en el calendario publicado del periodo del TT.
 export const ETAPA_ENTREGA_TT = "entrega_reporte_acuse";
 
+// Cierre de la captura de calificación de seguimiento y asistencia (HU-M3-05):
+// el último día (`fin`, inclusive) de la actividad con esta etapa en el
+// calendario publicado del periodo del TT.
+export const ETAPA_CALIFICACIONES_SEGUIMIENTO = "calificaciones_seguimiento";
+
 // Todas las etapas que acepta el calendario, en el orden en que se muestran.
 export const TODAS_LAS_ETAPAS = Object.freeze([...ETAPAS, ...ETAPAS_TT_CAL]);
 
