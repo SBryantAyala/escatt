@@ -61,9 +61,27 @@ export const MAX_LOTE = 50;
 // protocolo (p. ej. 2026-2 o 26-2); se guarda tal cual, sin normalizar.
 export const FORMATO_PERIODO = /^[0-9]{2}([0-9]{2})?[-/][12]$/;
 
+export const SQL_SEGUIMIENTO_TT = `
+  LEFT JOIN LATERAL (
+    SELECT s.grupo, s.docente_id,
+           concat_ws(' ', u.nombre, u.apellido_paterno, u.apellido_materno) AS docente_nombre
+      FROM trabajos_terminales_seguimiento s
+      JOIN usuarios u ON u.id = s.docente_id
+     WHERE s.tt_id = t.id
+     ORDER BY s.id DESC LIMIT 1
+  ) seg ON true
+`;
+
+export function serializarSeguimientoTT(r) {
+  return {
+    grupo: r.grupo ?? null,
+    profesor_seguimiento: r.docente_id == null ? null : { id: r.docente_id, nombre: r.docente_nombre },
+  };
+}
+
 export const SELECT_FICHA_TT = `
   SELECT t.id, t.protocolo_id, t.etapa, t.periodo, t.estado, t.alta_en,
-         t.baja_motivo, t.baja_en,
+         t.baja_motivo, t.baja_en, seg.grupo, seg.docente_id, seg.docente_nombre,
          t.exento_vencimiento, t.incumplimiento_motivo, t.incumplimiento_en,
          (SELECT to_char(a.fin, 'YYYY-MM-DD')
             FROM calendario_actividades a
@@ -105,6 +123,7 @@ export const SELECT_FICHA_TT = `
          ${sqlIntegrantes("p")}
     FROM trabajos_terminales t
     JOIN protocolos p ON p.id = t.protocolo_id
+    ${SQL_SEGUIMIENTO_TT}
 `;
 
 // Con publico = true (lo que ve el alumno) la baja trae solo la fecha: el
@@ -130,6 +149,7 @@ export function serializarTT(r, { publico = false } = {}) {
     periodo: r.periodo,
     estado: r.estado,
     alta_en: r.alta_en,
+    ...serializarSeguimientoTT(r),
     baja,
     fecha_limite_entrega: fechaLimite,
     plazo_vencido: Boolean(fechaLimite && hoyCatt() > fechaLimite && !r.exento_vencimiento),
