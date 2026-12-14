@@ -8,8 +8,8 @@ import { estadoTT } from "../../lib/trabajosTerminales";
 
 // Ficha de un TT inscrito: etapa, estado, periodo, equipo, directores y
 // sinodales. Equipo, directores y sinodales los manda la API tal como están
-// en el protocolo de origen.
-export default function FichaTT({ tt }) {
+// en el protocolo de origen. `children` va debajo (la entrega de documentos).
+export default function FichaTT({ tt, children }) {
   const estado = estadoTT(tt.estado);
   const equipo = integrantesDe(tt);
 
@@ -79,6 +79,7 @@ export default function FichaTT({ tt }) {
           </dd>
         </div>
       </dl>
+      {children}
     </article>
   );
 }

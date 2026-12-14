@@ -1,4 +1,5 @@
 import { SQL_DIRECTORES } from "../routes/protocolos.js";
+import { ETAPA_ENTREGA_TT, hoyCatt } from "./calendario.js";
 import { sqlIntegrantes } from "./equipo.js";
 import { registrarBitacora } from "./usuarios.js";
 
@@ -7,16 +8,49 @@ import { registrarBitacora } from "./usuarios.js";
 
 export const ETAPAS_TT = ["TT-I", "TT-II", "TTR"];
 
-// "baja" es un estado terminal que pone la CATT con un motivo; la fila se
-// conserva. Los demás estados llegan con los módulos 3 (listo para presentar)
-// y 4 (evaluación, cierre).
+// Estados del TT. La restricción de la base declara el conjunto completo del
+// modelo (incluidos los del Módulo 4) y esta lista es su espejo; en el
+// Módulo 3 solo se mueve entre inscrito, documentación entregada, listo para
+// presentar, reprobado por incumplimiento y baja.
+export const ESTADO_INSCRITO = "inscrito";
+export const ESTADO_DOCUMENTACION = "documentacion_entregada";
+export const ESTADO_LISTO = "listo_para_presentar";
+export const ESTADO_INCUMPLIMIENTO = "reprobado_incumplimiento";
 export const ESTADO_BAJA = "baja";
-export const ESTADOS_TT = ["inscrito", ESTADO_BAJA];
+
+export const ESTADOS_TT = [
+  ESTADO_INSCRITO,
+  ESTADO_DOCUMENTACION,
+  ESTADO_LISTO,
+  "programado",
+  "en_evaluacion",
+  "calificacion_registrada",
+  "aprobado",
+  "no_acreditado_ordinario",
+  "solicita_extraordinario",
+  "evaluacion_extraordinaria",
+  "reprobado_definitivo",
+  "pendiente_documentos",
+  "concluido",
+  ESTADO_INCUMPLIMIENTO,
+  "requiere_nuevo_protocolo",
+  "requiere_ttr",
+  ESTADO_BAJA,
+];
 
 // Estados en los que el equipo todavía tiene un TT en curso: mientras haya
-// uno no se puede dar de alta otro. Cuando existan estados terminales
-// (aprobado, reprobado definitivo, concluido) no van aquí; "baja" tampoco.
-export const ESTADOS_TT_ACTIVOS = ["inscrito"];
+// uno no se puede dar de alta otro. "baja" y "reprobado_incumplimiento" no van
+// aquí porque dejan libre la etapa (ver ESTADOS_LIBERAN_ETAPA).
+export const ESTADOS_TT_ACTIVOS = [ESTADO_INSCRITO, ESTADO_DOCUMENTACION, ESTADO_LISTO];
+
+// Estados que liberan la etapa: el equipo puede volver a inscribirla. Es el
+// mismo conjunto que excluye el índice único parcial de la base.
+export const ESTADOS_LIBERAN_ETAPA = [ESTADO_BAJA, ESTADO_INCUMPLIMIENTO];
+
+// Estados desde los que la CATT puede dar de baja un TT: los que siguen en
+// curso. Uno reprobado por incumplimiento ya liberó la etapa y se resuelve con
+// la resolución de casos no previstos, no con una baja.
+export const ESTADOS_BAJA_PERMITIDA = ESTADOS_TT_ACTIVOS;
 
 export const MAX_MOTIVO_BAJA = 500;
 
@@ -30,6 +64,32 @@ export const FORMATO_PERIODO = /^[0-9]{2}([0-9]{2})?[-/][12]$/;
 export const SELECT_FICHA_TT = `
   SELECT t.id, t.protocolo_id, t.etapa, t.periodo, t.estado, t.alta_en,
          t.baja_motivo, t.baja_en,
+         t.exento_vencimiento, t.incumplimiento_motivo, t.incumplimiento_en,
+         (SELECT to_char(a.fin, 'YYYY-MM-DD')
+            FROM calendario_actividades a
+            JOIN calendario_periodo c ON c.periodo = a.periodo
+           WHERE a.periodo = t.periodo AND a.etapa = '${ETAPA_ENTREGA_TT}'
+             AND c.publicado_en IS NOT NULL) AS fecha_limite_entrega,
+         (SELECT count(*)::int FROM trabajos_terminales_entregas e WHERE e.tt_id = t.id) AS entregas_total,
+         (SELECT json_build_object(
+                   'id', e.id, 'numero', e.numero, 'estado', e.estado,
+                   'subida_en', e.subida_en, 'revisada_en', e.revisada_en,
+                   'rechazo_motivo', e.rechazo_motivo,
+                   'reporte', json_build_object('nombre', e.reporte_nombre, 'bytes', e.reporte_bytes),
+                   'acuse', json_build_object('nombre', e.acuse_nombre, 'bytes', e.acuse_bytes),
+                   'vistos_buenos', COALESCE((
+                     SELECT json_agg(
+                              json_build_object(
+                                'docente_id', vb.docente_id,
+                                'nombre', concat_ws(' ', vu.nombre, vu.apellido_paterno, vu.apellido_materno),
+                                'en', vb.creado_en)
+                              ORDER BY vb.creado_en)
+                       FROM trabajos_terminales_vistos_buenos vb
+                       JOIN usuarios vu ON vu.id = vb.docente_id
+                      WHERE vb.entrega_id = e.id), '[]'::json))
+            FROM trabajos_terminales_entregas e
+           WHERE e.tt_id = t.id
+           ORDER BY e.numero DESC LIMIT 1) AS entrega,
          (SELECT concat_ws(' ', ub.nombre, ub.apellido_paterno, ub.apellido_materno)
             FROM usuarios ub WHERE ub.id = t.baja_por) AS baja_por_nombre,
          p.titulo,
@@ -56,6 +116,12 @@ export function serializarTT(r, { publico = false } = {}) {
         ? { en: r.baja_en }
         : { motivo: r.baja_motivo, en: r.baja_en, por: r.baja_por_nombre ?? null }
       : null;
+  // El alumno puede subir mientras el TT sigue en inscrito y no pase la fecha
+  // límite del Calendario; sin fecha publicada no se bloquea. Una resolución de
+  // la CATT (art. 59) deja la entrega abierta aunque la fecha ya haya pasado.
+  const fechaLimite = r.fecha_limite_entrega ?? null;
+  const puedeEntregar =
+    r.estado === ESTADO_INSCRITO && (!fechaLimite || hoyCatt() <= fechaLimite || r.exento_vencimiento === true);
   return {
     id: r.id,
     protocolo_id: r.protocolo_id,
@@ -65,6 +131,13 @@ export function serializarTT(r, { publico = false } = {}) {
     estado: r.estado,
     alta_en: r.alta_en,
     baja,
+    fecha_limite_entrega: fechaLimite,
+    puede_entregar: puedeEntregar,
+    plazo_extendido: r.exento_vencimiento === true,
+    entregas_total: r.entregas_total ?? 0,
+    entrega: r.entrega ?? null,
+    incumplimiento:
+      r.estado === ESTADO_INCUMPLIMIENTO ? { motivo: r.incumplimiento_motivo, en: r.incumplimiento_en } : null,
     integrantes: r.integrantes ?? [],
     directores: r.directores ?? [],
     sinodales: r.sinodales ?? [],
@@ -101,10 +174,11 @@ export async function darAltaTT(client, { protocoloId, etapa, periodoIndicado, u
   );
   if (activos[0]) return { status: 409, error: "El equipo ya tiene un TT activo" };
 
-  // Un TT en baja no cuenta: el equipo puede volver a inscribir esa etapa.
+  // Un TT en baja o reprobado por incumplimiento no cuenta: el equipo puede
+  // volver a inscribir esa etapa.
   const { rows: repetido } = await client.query(
-    "SELECT 1 FROM trabajos_terminales WHERE protocolo_id = $1 AND etapa = $2 AND estado <> $3",
-    [protocoloId, etapa, ESTADO_BAJA],
+    "SELECT 1 FROM trabajos_terminales WHERE protocolo_id = $1 AND etapa = $2 AND NOT (estado = ANY($3))",
+    [protocoloId, etapa, ESTADOS_LIBERAN_ETAPA],
   );
   if (repetido[0]) return { status: 409, error: `Este protocolo ya tiene un TT en la etapa ${etapa}` };
 

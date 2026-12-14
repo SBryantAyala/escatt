@@ -5,15 +5,45 @@ export const ETAPAS_TT = [
   { valor: "TTR", etiqueta: "TTR" },
 ];
 
-// La API maneja "inscrito" y "baja"; los demás estados llegan con los módulos
-// 3 y 4. Un estado desconocido se muestra tal cual, en neutro.
+// Estados del TT. Módulo 3 mueve el TT entre inscrito, documentación entregada
+// y listo para presentar (y a baja o reprobado por incumplimiento); los demás
+// los usa el Módulo 4. Un estado desconocido se muestra tal cual, en neutro.
 const ESTADOS_TT = {
   inscrito: { etiqueta: "Inscrito", variante: "info" },
+  documentacion_entregada: { etiqueta: "Documentación entregada", variante: "alerta" },
+  listo_para_presentar: { etiqueta: "Listo para presentar", variante: "exito" },
+  programado: { etiqueta: "Programado", variante: "info" },
+  en_evaluacion: { etiqueta: "En evaluación", variante: "info" },
+  calificacion_registrada: { etiqueta: "Calificación registrada", variante: "info" },
+  aprobado: { etiqueta: "Aprobado", variante: "exito" },
+  no_acreditado_ordinario: { etiqueta: "No acreditado (ordinario)", variante: "alerta" },
+  solicita_extraordinario: { etiqueta: "Solicita extraordinario", variante: "alerta" },
+  evaluacion_extraordinaria: { etiqueta: "Evaluación extraordinaria", variante: "info" },
+  reprobado_definitivo: { etiqueta: "Reprobado definitivo", variante: "peligro" },
+  pendiente_documentos: { etiqueta: "Pendiente de documentos", variante: "alerta" },
+  concluido: { etiqueta: "Concluido", variante: "exito" },
+  reprobado_incumplimiento: { etiqueta: "Reprobado por incumplimiento", variante: "peligro" },
+  requiere_nuevo_protocolo: { etiqueta: "Requiere nuevo protocolo", variante: "peligro" },
+  requiere_ttr: { etiqueta: "Requiere TTR", variante: "alerta" },
   baja: { etiqueta: "Baja", variante: "alerta" },
 };
 
 export function estadoTT(estado) {
   return ESTADOS_TT[estado] ?? { etiqueta: estado, variante: "neutro" };
+}
+
+// Estados en los que el TT sigue vigente y admite baja (los mismos de la API).
+// Reprobado por incumplimiento se resuelve por otra vía (art. 59), no con baja.
+export const ESTADOS_BAJA_PERMITIDA = ["inscrito", "documentacion_entregada", "listo_para_presentar"];
+
+// Tope de cada PDF de la entrega y del motivo de rechazo o resolución (los de la API).
+export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+export const MAX_MOTIVO = 500;
+
+export function formatearTamano(bytes) {
+  if (!Number.isFinite(bytes)) return "";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 // Periodos que se ofrecen al dar de alta un TT. Es una lista cerrada para que
