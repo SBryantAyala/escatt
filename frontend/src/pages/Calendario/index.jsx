@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IconoCalendario } from "../../components/iconos";
 import { useAviso } from "../../components/ui/Avisos";
@@ -9,8 +9,10 @@ import { useSesion } from "../../context/SesionContext";
 import { api } from "../../lib/api";
 import {
   ERROR_PERIODO,
-  ETAPAS,
+  ETAPAS_TT,
   ETIQUETAS_ETAPA,
+  TODAS_LAS_ETAPAS,
+  esEtapaTT,
   esPeriodoValido,
   estadoEtapa,
   formatearDiaCorto,
@@ -38,10 +40,10 @@ const claseInputPeriodo = `min-h-11 w-full min-w-0 rounded-xl border border-slat
 
 function ordenarActividades(actividades = []) {
   return [...actividades].sort((a, b) => {
-    const idxA = ETAPAS.indexOf(a.etapa);
-    const idxB = ETAPAS.indexOf(b.etapa);
-    const ordenA = idxA === -1 ? ETAPAS.length : idxA;
-    const ordenB = idxB === -1 ? ETAPAS.length : idxB;
+    const idxA = TODAS_LAS_ETAPAS.indexOf(a.etapa);
+    const idxB = TODAS_LAS_ETAPAS.indexOf(b.etapa);
+    const ordenA = idxA === -1 ? TODAS_LAS_ETAPAS.length : idxA;
+    const ordenB = idxB === -1 ? TODAS_LAS_ETAPAS.length : idxB;
     return ordenA - ordenB;
   });
 }
@@ -174,6 +176,14 @@ export default function CalendarioPage() {
       estado: estadoEtapa(actividad, hoy),
     }));
     return { etapas: ordenadas, resumen: resumenActual(ordenadas) };
+  }, [calendario]);
+
+  // Etapas del TT que el calendario publicado todavía no trae: el Secretario
+  // Ejecutivo puede agregarlas después de publicar.
+  const etapasTTFaltantes = useMemo(() => {
+    if (!calendario?.publicado_en) return [];
+    const presentes = new Set((calendario.actividades ?? []).map((a) => a.etapa));
+    return ETAPAS_TT.filter((e) => !presentes.has(e));
   }, [calendario]);
 
   const periodoVisible = calendario?.periodo || periodoSolicitado || null;
@@ -512,9 +522,19 @@ export default function CalendarioPage() {
                   ? "bg-amber-600 text-white"
                   : "bg-slate-200 text-slate-700";
 
+              const primeraTT = esEtapaTT(actividad.etapa) && !esEtapaTT(etapas[indice - 1]?.etapa);
+
               return (
+                <Fragment key={actividad.id ?? actividad.etapa}>
+                {primeraTT && (
+                  <li className="pt-3">
+                    <h2 className="text-lg font-bold text-[#102D4B]">Trabajo Terminal</h2>
+                    <p className="mt-1 text-sm text-slate-700">
+                      Fechas de entrega de documentos, calificaciones y presentaciones.
+                    </p>
+                  </li>
+                )}
                 <li
-                  key={actividad.id ?? actividad.etapa}
                   className={`rounded-2xl border p-4 transition sm:p-5 ${estiloTarjeta}`}
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -549,7 +569,7 @@ export default function CalendarioPage() {
                         {badge.texto}
                       </Etiqueta>
                       {esEjecutivo && estaPublicado && (
-                        actividad.estado === "proxima" ? (
+                        actividad.estado === "proxima" || (esEtapaTT(actividad.etapa) && actividad.estado !== "cerrada") ? (
                           !editandoEsta && (
                             <button
                               type="button"
@@ -565,8 +585,8 @@ export default function CalendarioPage() {
                             </button>
                           )
                         ) : (
-                          <span className="text-xs text-slate-600">
-                            Ya inició, no se puede corregir
+                          <span className="text-sm text-slate-700">
+                            {esEtapaTT(actividad.etapa) ? "Ya cerró, no se puede corregir" : "Ya inició, no se puede corregir"}
                           </span>
                         )
                       )}
@@ -592,9 +612,67 @@ export default function CalendarioPage() {
                     />
                   )}
                 </li>
+                </Fragment>
               );
             })}
           </ol>
+
+          {esEjecutivo && estaPublicado && etapasTTFaltantes.length > 0 && (
+            <section
+              aria-labelledby="calendario-tt-faltantes"
+              className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+            >
+              <div>
+                <h2 id="calendario-tt-faltantes" className="text-base font-semibold text-slate-900">
+                  Etapas del Trabajo Terminal sin fechas
+                </h2>
+                <p className="mt-1 text-sm text-slate-700">
+                  Se pueden agregar ahora, aunque el calendario ya esté publicado.
+                </p>
+              </div>
+              <ul className="space-y-3">
+                {etapasTTFaltantes.map((etapa) => (
+                  <li key={etapa} className="rounded-xl border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-slate-900">{ETIQUETAS_ETAPA[etapa]}</span>
+                      {etapaEnCorreccion !== etapa && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            ejecutarConGuardia(() => {
+                              setHayCambiosSinGuardar(false);
+                              setEtapaEnCorreccion(etapa);
+                            })
+                          }
+                          className={`${claseBotonSecundario} min-h-11 bg-white`}
+                        >
+                          Agregar fechas
+                        </button>
+                      )}
+                    </div>
+                    {etapaEnCorreccion === etapa && (
+                      <EditorEtapa
+                        periodo={calendario.periodo}
+                        actividad={{ etapa, inicio: "", fin: "", nota: "" }}
+                        actividadesActuales={calendario.actividades}
+                        onCambioSucio={manejarCambioSucio}
+                        onGuardado={(actualizado) => {
+                          setCalendario(actualizado);
+                          setEtapaEnCorreccion(null);
+                        }}
+                        onCancelar={() =>
+                          ejecutarConGuardia(() => {
+                            setHayCambiosSinGuardar(false);
+                            setEtapaEnCorreccion(null);
+                          })
+                        }
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
 

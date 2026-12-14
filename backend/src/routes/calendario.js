@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { enTransaccion, pool } from "../db/index.js";
 import { autenticar, exigeCambioResuelto, requiereRol } from "../lib/auth.js";
-import { ETAPAS, hoyCatt } from "../lib/calendario.js";
+import { ETAPAS, ETAPAS_TT_CAL, TODAS_LAS_ETAPAS, hoyCatt } from "../lib/calendario.js";
 import { ROLES_CATT, tieneRol } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
 import { registrarBitacora } from "../lib/usuarios.js";
@@ -23,7 +23,7 @@ function validarActividades(actividades) {
   const porEtapa = new Map();
   for (const actividad of actividades) {
     const { etapa, inicio, fin, nota } = actividad ?? {};
-    if (!ETAPAS.includes(etapa)) return "Hay una etapa fuera del catálogo";
+    if (!TODAS_LAS_ETAPAS.includes(etapa)) return "Hay una etapa fuera del catálogo";
     if (porEtapa.has(etapa)) return `La etapa ${etapa} está repetida`;
     if (!fechaValida(inicio) || !fechaValida(fin) || inicio > fin) {
       return `Fechas inválidas en ${etapa}: usa YYYY-MM-DD y un fin igual o posterior al inicio`;
@@ -32,6 +32,8 @@ function validarActividades(actividades) {
     porEtapa.set(etapa, actividad);
   }
 
+  // El orden cronológico solo se exige entre las etapas del protocolo; las del
+  // Trabajo Terminal son independientes entre sí.
   let finAnterior = "";
   for (const etapa of ETAPAS) {
     const actividad = porEtapa.get(etapa);
@@ -72,7 +74,7 @@ async function obtenerCalendario(client, periodo, verBorrador) {
       WHERE c.periodo = COALESCE($1, (SELECT periodo FROM vigente))
         AND ($2 OR c.publicado_en IS NOT NULL)
       GROUP BY c.periodo`,
-    [periodo, verBorrador, ETAPAS, FORMATO_PERIODO.source],
+    [periodo, verBorrador, TODAS_LAS_ETAPAS, FORMATO_PERIODO.source],
   );
   return rows[0];
 }
@@ -152,11 +154,59 @@ router.post("/:periodo/publicar", requiereRol("catt_ejecutivo"), ruta(async (req
   return res.json(resultado);
 }));
 
+// Etapas del Trabajo Terminal en un calendario ya publicado. A diferencia de las
+// del protocolo, se pueden capturar después de publicar (la CATT suele tener
+// estas fechas más tarde) y se pueden mover mientras no hayan terminado, también
+// si ya empezaron: así, cambiar la fecha límite de la entrega es cambiar un dato,
+// no código. No se acepta un fin en el pasado ni se reabre una etapa terminada.
+async function corregirEtapaTT(client, usuarioId, periodo, etapa, { inicio, fin, nota }) {
+  if (nota != null && typeof nota !== "string") return { status: 400, error: "La nota debe ser texto" };
+  if (!fechaValida(inicio) || !fechaValida(fin) || inicio > fin) {
+    return { status: 400, error: "Fechas inválidas: usa YYYY-MM-DD y un fin igual o posterior al inicio" };
+  }
+  const hoy = hoyCatt();
+  const { rows: [actual] } = await client.query(
+    `SELECT id, to_char(inicio, 'YYYY-MM-DD') AS inicio, to_char(fin, 'YYYY-MM-DD') AS fin, nota
+       FROM calendario_actividades WHERE periodo = $1 AND etapa = $2 FOR UPDATE`,
+    [periodo, etapa],
+  );
+  if (actual && actual.fin < hoy) return { status: 409, error: "La etapa ya terminó y no se puede corregir" };
+  if (fin < hoy) return { status: 400, error: "La fecha de fin no puede estar en el pasado" };
+
+  const notaNueva = (nota === undefined ? actual?.nota : nota)?.trim() || null;
+  if (actual) {
+    await client.query("UPDATE calendario_actividades SET inicio = $1, fin = $2, nota = $3 WHERE id = $4", [
+      inicio,
+      fin,
+      notaNueva,
+      actual.id,
+    ]);
+    await registrarBitacora(client, usuarioId, "corregir_calendario", "calendario_actividades", actual.id, {
+      periodo,
+      etapa,
+      anterior: { inicio: actual.inicio, fin: actual.fin, nota: actual.nota },
+      nuevo: { inicio, fin, nota: notaNueva },
+    });
+  } else {
+    const { rows: [nueva] } = await client.query(
+      `INSERT INTO calendario_actividades (periodo, etapa, inicio, fin, nota)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [periodo, etapa, inicio, fin, notaNueva],
+    );
+    await registrarBitacora(client, usuarioId, "agregar_etapa_calendario", "calendario_actividades", nueva.id, {
+      periodo,
+      etapa,
+      nuevo: { inicio, fin, nota: notaNueva },
+    });
+  }
+  return obtenerCalendario(client, periodo, true);
+}
+
 router.patch("/:periodo/etapas/:etapa", requiereRol("catt_ejecutivo"), ruta(async (req, res) => {
   const periodo = req.params.periodo.trim();
   const { etapa } = req.params;
   if (!FORMATO_PERIODO.test(periodo)) return res.status(400).json({ error: ERROR_PERIODO });
-  if (!ETAPAS.includes(etapa)) return res.status(400).json({ error: "La etapa está fuera del catálogo" });
+  if (!TODAS_LAS_ETAPAS.includes(etapa)) return res.status(400).json({ error: "La etapa está fuera del catálogo" });
   const { inicio, fin, nota } = req.body ?? {};
 
   const resultado = await enTransaccion(async (client) => {
@@ -164,6 +214,7 @@ router.patch("/:periodo/etapas/:etapa", requiereRol("catt_ejecutivo"), ruta(asyn
     if (!encabezado?.publicado_en) {
       return { status: 409, error: "El calendario no está publicado. Usa PUT para guardar el borrador" };
     }
+    if (ETAPAS_TT_CAL.includes(etapa)) return corregirEtapaTT(client, req.usuario.id, periodo, etapa, { inicio, fin, nota });
 
     const { rows: [actividad] } = await client.query(
       "SELECT id FROM calendario_actividades WHERE periodo = $1 AND etapa = $2 FOR UPDATE",

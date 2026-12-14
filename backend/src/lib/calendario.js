@@ -12,6 +12,26 @@ export const ETAPAS = Object.freeze([
   "dictamenes_2",
 ]);
 
+// Etapas del Trabajo Terminal (Módulo 3). Son opcionales: el calendario del
+// periodo se publica con las nueve de arriba y estas se capturan cuando la CATT
+// tiene las fechas, antes o después de publicar. Entre ellas no se impone
+// ningún orden: las fechas las decide el Secretario Ejecutivo.
+export const ETAPAS_TT_CAL = Object.freeze([
+  "publicacion_grupos",
+  "entrega_reporte_acuse",
+  "calificaciones_seguimiento",
+  "presentaciones_ordinarias",
+  "presentaciones_extraordinarias",
+  "calificaciones_finales",
+]);
+
+// Fecha límite de la entrega del reporte final y el acuse: se lee siempre de
+// la actividad con esta etapa en el calendario publicado del periodo del TT.
+export const ETAPA_ENTREGA_TT = "entrega_reporte_acuse";
+
+// Todas las etapas que acepta el calendario, en el orden en que se muestran.
+export const TODAS_LAS_ETAPAS = Object.freeze([...ETAPAS, ...ETAPAS_TT_CAL]);
+
 const fechaCatt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" });
 
 export function hoyCatt() {

@@ -13,7 +13,29 @@ export const ETAPAS = [
   "dictamenes_2",
 ];
 
+// Etapas del Trabajo Terminal (Módulo 3). Son opcionales para publicar y no
+// tienen un orden impuesto entre ellas; la fecha límite de la entrega del
+// reporte y el acuse se lee siempre de aquí.
+export const ETAPAS_TT = [
+  "publicacion_grupos",
+  "entrega_reporte_acuse",
+  "calificaciones_seguimiento",
+  "presentaciones_ordinarias",
+  "presentaciones_extraordinarias",
+  "calificaciones_finales",
+];
+
+export const TODAS_LAS_ETAPAS = [...ETAPAS, ...ETAPAS_TT];
+
+export const esEtapaTT = (etapa) => ETAPAS_TT.includes(etapa);
+
 export const ETIQUETAS_ETAPA = {
+  publicacion_grupos: "Publicación de grupos",
+  entrega_reporte_acuse: "Entrega del reporte y el acuse",
+  calificaciones_seguimiento: "Calificaciones de seguimiento",
+  presentaciones_ordinarias: "Presentaciones ordinarias",
+  presentaciones_extraordinarias: "Presentaciones extraordinarias",
+  calificaciones_finales: "Calificaciones finales",
   propuestas: "Propuestas de protocolo",
   platica: "Plática informativa",
   registro: "Registro de protocolos",
@@ -144,7 +166,7 @@ export function validarBorrador(filasPorEtapa) {
   const porEtapa = new Map();
   const actividades = [];
 
-  for (const etapa of ETAPAS) {
+  for (const etapa of TODAS_LAS_ETAPAS) {
     const fila = filasPorEtapa?.[etapa] ?? {};
     const inicio = (fila.inicio ?? "").trim();
     const fin = (fila.fin ?? "").trim();
@@ -239,6 +261,15 @@ export function validarCorreccionEtapa(
   }
   if (fn < ini) {
     return { valido: false, error: "La fecha de fin debe ser igual o posterior al inicio." };
+  }
+  if (esEtapaTT(etapaObjetivo)) {
+    // Las etapas del TT se pueden mover aunque ya hayan empezado (así se
+    // amplía la fecha límite), pero el fin no puede quedar en el pasado y no
+    // tienen orden respecto a las demás.
+    if (fn < hoy) {
+      return { valido: false, error: "La fecha de fin no puede quedar en el pasado." };
+    }
+    return { valido: true, error: null, payload: { inicio: ini, fin: fn, nota: nt || null } };
   }
   if (ini <= hoy) {
     return { valido: false, error: "El nuevo inicio debe ser posterior a hoy." };
