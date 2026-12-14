@@ -25,6 +25,7 @@ import ProtocoloPage from "./pages/Protocolo";
 import SesionesPage from "./pages/Sesiones";
 import SesionDetalle from "./pages/Sesiones/Detalle";
 import TrabajoTerminalPage from "./pages/TrabajoTerminal";
+import VistaConsulta from "./pages/TrabajoTerminal/VistaConsulta";
 import VistaDirector from "./pages/TrabajoTerminal/VistaDirector";
 import VistaSeguimiento from "./pages/TrabajoTerminal/VistaSeguimiento";
 import SeccionProximamente from "./pages/Panel/SeccionProximamente";
@@ -1160,6 +1161,10 @@ function TtDirigidosRoute() {
   return <VistaDirector actor={usuario} />;
 }
 
+function TtConsultaRoute() {
+  return <VistaConsulta />;
+}
+
 function TtSeguimientoRoute() {
   return <VistaSeguimiento />;
 }
@@ -1380,6 +1385,14 @@ function AppRoutes() {
           element={
             <RequiereRol clave="tt-dirigidos">
               <TtDirigidosRoute />
+            </RequiereRol>
+          }
+        />
+        <Route
+          path="tt-consulta"
+          element={
+            <RequiereRol clave="tt-consulta">
+              <TtConsultaRoute />
             </RequiereRol>
           }
         />

@@ -381,6 +381,8 @@ export default function InicioDocente({ usuario }) {
   const dirigidos = useDatos("/api/protocolos/dirigidos");
   const academias = useDatos("/api/academias");
   const turnados = useDatos(esPresidente ? "/api/protocolos" : null);
+  // Solo se ofrece el seguimiento a quien tiene un grupo asignado.
+  const grupos = useDatos("/api/trabajos-terminales/seguimiento/mios").datos?.length ?? 0;
 
   const asignados = porEvaluar.datos ?? [];
   const entregadas = asignados.filter((p) => p.mi_evaluacion).length;
@@ -420,17 +422,18 @@ export default function InicioDocente({ usuario }) {
         </section>
       </div>
 
-      <section aria-labelledby="inicio-tt-dirigidos" className="min-w-0">
-        <TituloSeccion id="inicio-tt-dirigidos">Trabajos terminales que diriges</TituloSeccion>
+      <section aria-labelledby="inicio-tt" className="min-w-0">
+        <TituloSeccion id="inicio-tt">Trabajos terminales</TituloSeccion>
         <p className="text-sm text-slate-700">
-          Consulta los TT de tus equipos y marca que revisaste el reporte cuando entreguen su documentación.
+          Consulta los TT en curso{esPresidente ? " de tu academia" : " en los que participas"}, registra las reuniones de
+          avance y marca que revisaste el reporte cuando tu equipo entregue su documentación.
         </p>
-        <div className="mt-2">
+        <div className="mt-2 flex flex-wrap gap-x-2">
+          <EnlaceVerTodo to="/panel/tt-consulta">Ver mis TT en curso</EnlaceVerTodo>
           <EnlaceVerTodo to="/panel/tt-dirigidos">Ver mis TT dirigidos</EnlaceVerTodo>
+          {grupos > 0 && <EnlaceVerTodo to="/panel/tt-seguimiento">Seguimiento de mis grupos</EnlaceVerTodo>}
         </div>
       </section>
-
-      <p className="text-center text-xs text-slate-600">Próximamente podrás consultar Presentaciones aquí.</p>
     </div>
   );
 }
