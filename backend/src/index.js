@@ -17,6 +17,7 @@ import cambiosTituloRouter from "./routes/cambios-titulo.js";
 import directoresExternosRouter from "./routes/directores-externos.js";
 import sesionesRouter from "./routes/sesiones.js";
 import calendarioRouter from "./routes/calendario.js";
+import { programarVencimiento } from "./lib/vencimiento-tt.js";
 import trabajosTerminalesRouter from "./routes/trabajos-terminales.js";
 
 const app = express();
@@ -92,4 +93,6 @@ app.listen(port, async () => {
     "SELECT count(*) AS n FROM information_schema.tables WHERE table_schema = 'public'",
   );
   console.log(`[api] tablas: ${rows[0].n}`);
+  // HU-M3-10: vencimiento automático de la entrega de documentos del TT.
+  programarVencimiento();
 });

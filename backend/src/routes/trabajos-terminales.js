@@ -6,6 +6,7 @@ import { ROLES_GESTION, ROLES_STAFF } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
 import { SQL_DIRECTORES } from "./protocolos.js";
 import { sqlIntegrantes } from "../lib/equipo.js";
+import { vencerSinFallar } from "../lib/vencimiento-tt.js";
 import {
   ESTADOS_BAJA_PERMITIDA,
   ESTADOS_LIBERAN_ETAPA,
@@ -21,6 +22,7 @@ import {
 } from "../lib/trabajos-terminales.js";
 import { registrarBitacora } from "../lib/usuarios.js";
 import entregaRouter from "./trabajos-terminales-entrega.js";
+import incumplimientosRouter from "./trabajos-terminales-incumplimientos.js";
 
 // Módulo 3 (Cursado de TT): alta del TT inscrito, alta por lote, baja y consulta
 // (HU-M3-01, HU-M3-02 y HU-M3-12). El TT nace de un protocolo aprobado y hereda
@@ -28,7 +30,7 @@ import entregaRouter from "./trabajos-terminales-entrega.js";
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 // Entrega, validación, visto bueno e incumplimientos (rutas propias).
-router.use(entregaRouter);
+router.use(entregaRouter, incumplimientosRouter);
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 
@@ -218,6 +220,7 @@ router.get(
   "/mio",
   requiereRol("alumno"),
   ruta(async (req, res) => {
+    await vencerSinFallar();
     const { rows } = await pool.query(
       `${SELECT_FICHA_TT}
         WHERE EXISTS (SELECT 1 FROM protocolo_integrantes mi WHERE mi.protocolo_id = t.protocolo_id AND mi.alumno_id = $1)
@@ -235,6 +238,7 @@ router.get(
   "/",
   requiereRol(...ROLES_STAFF),
   ruta(async (req, res) => {
+    await vencerSinFallar();
     const condiciones = [];
     const valores = [];
 
