@@ -133,15 +133,18 @@ export async function asignacionesVigentes(client, usuarioId) {
 // Devuelve textos legibles; un arreglo vacío significa "sin historial"
 // (alta duplicada o hecha por error).
 //
-// Pendiente (Módulo 2): agregar aquí participaciones como sinodal o profesor
-// de seguimiento y actas. Ya cuentan los protocolos propios (alumno), como
-// director y como sinodal.
+// Pendiente (Módulo 4): agregar aquí el historial de actas.
+// Ya cuentan los protocolos propios (alumno), como
+// director y como sinodal, y el historial de seguimiento del TT.
 export async function motivosHistorial(client, usuarioId) {
   const { rows } = await client.query(
     `SELECT
        (SELECT count(*)::int FROM protocolo_integrantes WHERE alumno_id = $1) AS protocolos_propios,
        (SELECT count(*)::int FROM protocolo_directores WHERE docente_id = $1) AS protocolos_dirigidos,
        (SELECT count(*)::int FROM protocolo_sinodales WHERE docente_id = $1) AS protocolos_sinodal,
+       (SELECT count(*)::int FROM trabajos_terminales_seguimiento WHERE docente_id = $1) AS seguimientos_tt,
+       (SELECT count(*)::int FROM trabajos_terminales_avances WHERE docente_id = $1) AS avances_tt,
+       (SELECT count(*)::int FROM trabajos_terminales_calificaciones_seguimiento WHERE alumno_id = $1) AS calificaciones_tt,
        (SELECT count(*)::int FROM solicitudes_cambio_director
          WHERE director_saliente_id = $1 OR director_propuesto_id = $1) AS solicitudes_cambio,
        (SELECT count(*)::int FROM solicitudes_cambio_titulo WHERE solicitante_id = $1) AS solicitudes_titulo,
@@ -162,6 +165,9 @@ export async function motivosHistorial(client, usuarioId) {
   if (n.protocolos_propios > 0) motivos.push(`tiene ${n.protocolos_propios} protocolo(s) como alumno`);
   if (n.protocolos_dirigidos > 0) motivos.push(`dirige ${n.protocolos_dirigidos} protocolo(s)`);
   if (n.protocolos_sinodal > 0) motivos.push(`es sinodal de ${n.protocolos_sinodal} protocolo(s)`);
+  if (n.seguimientos_tt > 0) motivos.push("tiene asignaciones de seguimiento de TT");
+  if (n.avances_tt > 0) motivos.push("registró avances de TT");
+  if (n.calificaciones_tt > 0) motivos.push("tiene calificaciones de seguimiento de TT");
   if (n.solicitudes_cambio > 0) {
     motivos.push(`aparece en ${n.solicitudes_cambio} solicitud(es) de cambio de director`);
   }
