@@ -25,6 +25,7 @@ import ProtocoloPage from "./pages/Protocolo";
 import SesionesPage from "./pages/Sesiones";
 import SesionDetalle from "./pages/Sesiones/Detalle";
 import TrabajoTerminalPage from "./pages/TrabajoTerminal";
+import VistaDirector from "./pages/TrabajoTerminal/VistaDirector";
 import SeccionProximamente from "./pages/Panel/SeccionProximamente";
 import AltaPage from "./pages/Usuarios/Alta";
 import DetallePage from "./pages/Usuarios/Detalle";
@@ -1153,6 +1154,11 @@ function TrabajoTerminalRoute() {
   return <TrabajoTerminalPage actor={usuario} />;
 }
 
+function TtDirigidosRoute() {
+  const { usuario } = useSesion();
+  return <VistaDirector actor={usuario} />;
+}
+
 function SesionesRoute() {
   const { usuario } = useSesion();
   return <SesionesPage actor={usuario} />;
@@ -1361,6 +1367,14 @@ function AppRoutes() {
           element={
             <RequiereRol clave="trabajo-terminal">
               <TrabajoTerminalRoute />
+            </RequiereRol>
+          }
+        />
+        <Route
+          path="tt-dirigidos"
+          element={
+            <RequiereRol clave="tt-dirigidos">
+              <TtDirigidosRoute />
             </RequiereRol>
           }
         />

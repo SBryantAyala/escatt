@@ -4,7 +4,9 @@ import { api } from "../../lib/api";
 import {
   ERROR_PERIODO,
   ETAPAS,
+  ETAPAS_TT,
   ETIQUETAS_ETAPA,
+  TODAS_LAS_ETAPAS,
   esPeriodoValido,
   validarBorrador,
 } from "../../lib/calendario";
@@ -19,7 +21,7 @@ const claseCampo = `min-h-11 w-full min-w-0 rounded-xl border border-slate-300 b
 function crearMapaInicial(actividades = []) {
   const porEtapa = new Map(actividades.map((a) => [a.etapa, a]));
   const mapa = {};
-  for (const etapa of ETAPAS) {
+  for (const etapa of TODAS_LAS_ETAPAS) {
     const item = porEtapa.get(etapa);
     mapa[etapa] = {
       inicio: item?.inicio ?? "",
@@ -33,7 +35,7 @@ function crearMapaInicial(actividades = []) {
 function serializarEstado(periodo, filas) {
   return JSON.stringify({
     periodo: (periodo ?? "").trim(),
-    filas: ETAPAS.map((e) => [
+    filas: TODAS_LAS_ETAPAS.map((e) => [
       (filas[e]?.inicio ?? "").trim(),
       (filas[e]?.fin ?? "").trim(),
       (filas[e]?.nota ?? "").trim(),
@@ -97,7 +99,7 @@ export default function FormularioBorrador({
     const resultado = validarBorrador(filas);
     setErroresPorEtapa(resultado.erroresPorEtapa);
     if (!resultado.valido) {
-      const primeraConError = ETAPAS.find((etapa) => Boolean(resultado.erroresPorEtapa[etapa]));
+      const primeraConError = TODAS_LAS_ETAPAS.find((etapa) => Boolean(resultado.erroresPorEtapa[etapa]));
       if (primeraConError) {
         document.getElementById(`borrador-${primeraConError}-inicio`)?.focus();
       }
@@ -124,53 +126,9 @@ export default function FormularioBorrador({
     }
   }
 
-  return (
-    <form
-      onSubmit={guardar}
-      noValidate
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
-    >
-      <div className="space-y-1">
-        <h2 className="text-lg font-bold text-[#102D4B]">
-          {esNuevo ? "Crear borrador del calendario" : `Editar borrador · Periodo ${periodoInicial}`}
-        </h2>
-        <p className="text-sm text-slate-600">
-          Captura las fechas de inicio y fin de las etapas. Puedes guardar un borrador parcial y
-          completarlo antes de publicar.
-        </p>
-      </div>
-
-      {!periodoInicial && (
-        <div className="max-w-xs space-y-1">
-          <label
-            htmlFor="borrador-periodo"
-            className="block text-sm font-semibold text-slate-800"
-          >
-            Periodo
-          </label>
-          <input
-            id="borrador-periodo"
-            type="text"
-            value={periodo}
-            onChange={(e) => {
-              setPeriodo(e.target.value);
-              setErrorPeriodo(null);
-            }}
-            placeholder="2027-1"
-            aria-invalid={Boolean(errorPeriodo) || undefined}
-            className={claseCampo}
-          />
-          <p className="text-xs text-slate-600">Ejemplo: 2027-1</p>
-          {errorPeriodo && (
-            <p role="alert" className="text-sm font-medium text-rose-700">
-              {errorPeriodo}
-            </p>
-          )}
-        </div>
-      )}
-
-      <ol className="space-y-3">
-        {ETAPAS.map((etapa, indice) => {
+  function renderFilas(etapas, desde = 0) {
+    return etapas.map((etapa, i) => {
+      const indice = desde + i;
           const fila = filas[etapa];
           const errorFila = erroresPorEtapa[etapa];
           return (
@@ -251,7 +209,67 @@ export default function FormularioBorrador({
               )}
             </li>
           );
-        })}
+    });
+  }
+
+  return (
+    <form
+      onSubmit={guardar}
+      noValidate
+      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
+    >
+      <div className="space-y-1">
+        <h2 className="text-lg font-bold text-[#102D4B]">
+          {esNuevo ? "Crear borrador del calendario" : `Editar borrador · Periodo ${periodoInicial}`}
+        </h2>
+        <p className="text-sm text-slate-600">
+          Captura las fechas de inicio y fin de las etapas. Puedes guardar un borrador parcial y
+          completarlo antes de publicar.
+        </p>
+      </div>
+
+      {!periodoInicial && (
+        <div className="max-w-xs space-y-1">
+          <label
+            htmlFor="borrador-periodo"
+            className="block text-sm font-semibold text-slate-800"
+          >
+            Periodo
+          </label>
+          <input
+            id="borrador-periodo"
+            type="text"
+            value={periodo}
+            onChange={(e) => {
+              setPeriodo(e.target.value);
+              setErrorPeriodo(null);
+            }}
+            placeholder="2027-1"
+            aria-invalid={Boolean(errorPeriodo) || undefined}
+            className={claseCampo}
+          />
+          <p className="text-xs text-slate-600">Ejemplo: 2027-1</p>
+          {errorPeriodo && (
+            <p role="alert" className="text-sm font-medium text-rose-700">
+              {errorPeriodo}
+            </p>
+          )}
+        </div>
+      )}
+
+      <ol className="space-y-3">
+        {renderFilas(ETAPAS)}
+      </ol>
+
+      <div className="space-y-1 pt-2">
+        <h3 className="text-base font-bold text-[#102D4B]">Trabajo Terminal (opcional)</h3>
+        <p className="text-sm text-slate-700">
+          No hacen falta para publicar: se pueden capturar ahora o agregar después. La fecha límite de la
+          entrega del reporte y el acuse sale de aquí.
+        </p>
+      </div>
+      <ol className="space-y-3">
+        {renderFilas(ETAPAS_TT, ETAPAS.length)}
       </ol>
 
       {errorGeneral && (

@@ -4,6 +4,7 @@ import Esqueleto from "../../components/ui/Esqueleto";
 import { IconoFlujo } from "../../components/iconos";
 import { api } from "../../lib/api";
 import { claseBotonSecundario } from "../Protocolo/estilos";
+import EntregaDocumentos from "./EntregaDocumentos";
 import FichaTT from "./FichaTT";
 
 // «Mi TT» (HU-M3-02): el TT inscrito de mi equipo. La API solo devuelve los
@@ -60,7 +61,9 @@ export default function VistaAlumno() {
         </div>
       )}
       {lista?.map((tt) => (
-        <FichaTT key={tt.id} tt={tt} />
+        <FichaTT key={tt.id} tt={tt}>
+          <EntregaDocumentos tt={tt} onCambio={cargar} />
+        </FichaTT>
       ))}
     </div>
   );

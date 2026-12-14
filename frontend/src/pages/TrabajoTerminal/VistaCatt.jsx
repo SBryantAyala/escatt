@@ -7,19 +7,24 @@ import { nombreDirector } from "../../lib/directores";
 import { formatearFecha } from "../../lib/fechas";
 import { nombresIntegrantes } from "../../lib/integrantes";
 import { ROLES_GESTION, tieneRol } from "../../lib/roles";
-import { ETAPAS_TT, estadoTT } from "../../lib/trabajosTerminales";
+import { ESTADOS_BAJA_PERMITIDA, ETAPAS_TT, estadoTT } from "../../lib/trabajosTerminales";
 import { claseBotonSecundario, claseInput, claseLabel } from "../Protocolo/estilos";
 import AprobadosSinTT from "./AprobadosSinTT";
 import DialogoBaja from "./DialogoBaja";
 import FormularioAlta from "./FormularioAlta";
+import Incumplimientos from "./Incumplimientos";
+import RevisionDocumentacion from "./RevisionDocumentacion";
 
-// Listado de TT inscritos para la CATT (HU-M3-02), con filtros por periodo y
-// etapa. Secretario Ejecutivo y personal auxiliar además dan de alta (por lote
-// desde «Aprobados sin TT», o uno solo con el formulario de respaldo) y de
-// baja; Consulta solo lee.
+// Listado de TT inscritos para la CATT (HU-M3-02), con filtros por periodo,
+// etapa y estado. Secretario Ejecutivo y personal auxiliar además dan de alta
+// (por lote desde «Aprobados sin TT», o uno solo con el formulario de respaldo)
+// y de baja; Consulta solo lee. Toda la CATT ve y descarga la documentación
+// entregada (HU-M3-07); aprobarla o rechazarla es solo del Secretario Ejecutivo.
 export default function VistaCatt({ actor }) {
   const puedeGestionar = tieneRol(actor, ...ROLES_GESTION);
-  const [filtros, setFiltros] = useState({ periodo: "", etapa: "" });
+  const puedeValidar = tieneRol(actor, "catt_ejecutivo");
+  const [filtros, setFiltros] = useState({ periodo: "", etapa: "", estado: "" });
+  const [ttRevision, setTtRevision] = useState(null);
   const [lista, setLista] = useState(null);
   const [periodos, setPeriodos] = useState([]);
   const [errorCarga, setErrorCarga] = useState(null);
@@ -69,7 +74,12 @@ export default function VistaCatt({ actor }) {
     cargarSinTT();
   }, [cargar, cargarSinTT]);
 
-  const hayFiltros = Boolean(filtros.periodo || filtros.etapa);
+  const hayFiltros = Boolean(filtros.periodo || filtros.etapa || filtros.estado);
+  // El estado se filtra en el navegador: la API filtra por periodo y etapa.
+  const visibles = lista?.filter((t) => !filtros.estado || t.estado === filtros.estado) ?? null;
+  // Consulta solo tiene acciones cuando hay documentación que ver.
+  const hayAcciones = puedeGestionar || Boolean(visibles?.some((t) => t.entrega));
+  const revision = ttRevision ? lista?.find((t) => t.id === ttRevision) : null;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -108,6 +118,17 @@ export default function VistaCatt({ actor }) {
       {puedeGestionar && sinTT && <AprobadosSinTT aprobados={sinTT} periodosUsados={periodos} onCambio={refrescar} />}
       {puedeGestionar && !sinTT && !errorCarga && <Esqueleto className="h-24 w-full" />}
 
+      <Incumplimientos puedeResolver={puedeValidar} refresco={lista} onCambio={refrescar} />
+
+      {revision && (
+        <RevisionDocumentacion
+          tt={revision}
+          puedeValidar={puedeValidar}
+          onCerrar={() => setTtRevision(null)}
+          onCambio={refrescar}
+        />
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0">
           <label htmlFor="filtro-tt-periodo" className={claseLabel}>
@@ -145,6 +166,24 @@ export default function VistaCatt({ actor }) {
             ))}
           </select>
         </div>
+        <div className="min-w-0">
+          <label htmlFor="filtro-tt-estado" className={claseLabel}>
+            Estado
+          </label>
+          <select
+            id="filtro-tt-estado"
+            value={filtros.estado}
+            onChange={(e) => setFiltros((f) => ({ ...f, estado: e.target.value }))}
+            className={claseInput}
+          >
+            <option value="">Todos</option>
+            {["inscrito", "documentacion_entregada", "listo_para_presentar", "reprobado_incumplimiento", "baja"].map((e) => (
+              <option key={e} value={e}>
+                {estadoTT(e).etiqueta}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {errorCarga && (
@@ -159,12 +198,12 @@ export default function VistaCatt({ actor }) {
         </div>
       )}
       {!lista && !errorCarga && <Esqueleto className="h-24 w-full" />}
-      {lista?.length === 0 && (
+      {visibles?.length === 0 && (
         <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
           {hayFiltros ? "Ningún TT coincide con esos filtros." : "Todavía no hay TT inscritos."}
         </div>
       )}
-      {lista?.length > 0 && (
+      {visibles?.length > 0 && (
         <div className="relative overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Trabajos terminales inscritos</caption>
@@ -177,13 +216,11 @@ export default function VistaCatt({ actor }) {
                 <th scope="col" className="py-2 pr-4 font-semibold">Directores</th>
                 <th scope="col" className="py-2 pr-4 font-semibold">Estado</th>
                 <th scope="col" className="py-2 pr-4 font-semibold">Alta</th>
-                {puedeGestionar && (
-                  <th scope="col" className="py-2 pr-4 font-semibold">Acciones</th>
-                )}
+                {hayAcciones && <th scope="col" className="py-2 pr-4 font-semibold">Acciones</th>}
               </tr>
             </thead>
             <tbody>
-              {lista.map((tt) => {
+              {visibles.map((tt) => {
                 const estado = estadoTT(tt.estado);
                 return (
                   <tr key={tt.id} className="border-b border-slate-100 align-top last:border-0">
@@ -204,11 +241,28 @@ export default function VistaCatt({ actor }) {
                           </p>
                         </details>
                       )}
+                      {tt.incumplimiento && (
+                        <details className="mt-2 text-slate-700">
+                          <summary className="cursor-pointer font-medium text-[#0F5C8C]">Ver motivo</summary>
+                          <p className="mt-1">{tt.incumplimiento.motivo}</p>
+                        </details>
+                      )}
                     </td>
                     <td className="py-3 pr-4 text-slate-700">{formatearFecha(tt.alta_en)}</td>
-                    {puedeGestionar && (
-                      <td className="py-2 pr-4">
-                        {tt.estado !== "baja" && (
+                    {hayAcciones && (
+                    <td className="py-2 pr-4">
+                      <div className="flex flex-wrap gap-2">
+                        {tt.entrega && (
+                          <button
+                            type="button"
+                            onClick={() => setTtRevision(tt.id)}
+                            aria-label={`${puedeValidar && tt.estado === "documentacion_entregada" ? "Revisar" : "Ver"} la documentación del TT «${tt.titulo}» (${tt.etapa})`}
+                            className={`${claseBotonSecundario} whitespace-nowrap`}
+                          >
+                            {puedeValidar && tt.estado === "documentacion_entregada" ? "Revisar documentación" : "Ver documentación"}
+                          </button>
+                        )}
+                        {puedeGestionar && ESTADOS_BAJA_PERMITIDA.includes(tt.estado) && (
                           <button
                             type="button"
                             onClick={() => setTtBaja(tt)}
@@ -218,7 +272,8 @@ export default function VistaCatt({ actor }) {
                             Dar de baja
                           </button>
                         )}
-                      </td>
+                      </div>
+                    </td>
                     )}
                   </tr>
                 );

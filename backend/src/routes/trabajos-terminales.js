@@ -6,7 +6,10 @@ import { ROLES_GESTION, ROLES_STAFF } from "../lib/roles.js";
 import { ruta } from "../lib/ruta.js";
 import { SQL_DIRECTORES } from "./protocolos.js";
 import { sqlIntegrantes } from "../lib/equipo.js";
+import { vencerSinFallar } from "../lib/vencimiento-tt.js";
 import {
+  ESTADOS_BAJA_PERMITIDA,
+  ESTADOS_LIBERAN_ETAPA,
   ESTADO_BAJA,
   ETAPAS_TT,
   FORMATO_PERIODO,
@@ -18,12 +21,18 @@ import {
   serializarTT,
 } from "../lib/trabajos-terminales.js";
 import { registrarBitacora } from "../lib/usuarios.js";
+import entregaRouter from "./trabajos-terminales-entrega.js";
+import incumplimientosRouter from "./trabajos-terminales-incumplimientos.js";
+import validacionRouter from "./trabajos-terminales-validacion.js";
+import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
 
 // Módulo 3 (Cursado de TT): alta del TT inscrito, alta por lote, baja y consulta
 // (HU-M3-01, HU-M3-02 y HU-M3-12). El TT nace de un protocolo aprobado y hereda
 // su equipo, sus directores y sus sinodales.
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
+// Entrega, validación, visto bueno e incumplimientos (rutas propias).
+router.use(entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter);
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 
@@ -126,7 +135,7 @@ router.post(
 );
 
 // GET /api/trabajos-terminales/aprobados-sin-tt -> protocolos aprobados que no
-// tienen un TT fuera de baja (un TT en baja no cuenta), para la lista y el
+// tienen un TT vigente (uno en baja o reprobado por incumplimiento no cuenta), para la lista y el
 // contador del alta por lote. El contador es la longitud de la lista.
 router.get(
   "/aprobados-sin-tt",
@@ -139,9 +148,9 @@ router.get(
          FROM protocolos p
         WHERE p.estado = 'aprobado'
           AND NOT EXISTS (
-            SELECT 1 FROM trabajos_terminales t WHERE t.protocolo_id = p.id AND t.estado <> $1)
+            SELECT 1 FROM trabajos_terminales t WHERE t.protocolo_id = p.id AND NOT (t.estado = ANY($1)))
         ORDER BY p.titulo, p.id`,
-      [ESTADO_BAJA],
+      [ESTADOS_LIBERAN_ETAPA],
     );
     res.json(
       rows.map((r) => ({
@@ -182,6 +191,9 @@ router.post(
       const tt = rows[0];
       if (!tt) return { status: 404, error: "El TT no existe" };
       if (tt.estado === ESTADO_BAJA) return { status: 409, error: "El TT ya está dado de baja" };
+      if (!ESTADOS_BAJA_PERMITIDA.includes(tt.estado)) {
+        return { status: 409, error: "Este TT ya no admite baja en su estado actual" };
+      }
 
       await client.query(
         `UPDATE trabajos_terminales
@@ -210,6 +222,7 @@ router.get(
   "/mio",
   requiereRol("alumno"),
   ruta(async (req, res) => {
+    await vencerSinFallar();
     const { rows } = await pool.query(
       `${SELECT_FICHA_TT}
         WHERE EXISTS (SELECT 1 FROM protocolo_integrantes mi WHERE mi.protocolo_id = t.protocolo_id AND mi.alumno_id = $1)
@@ -227,6 +240,7 @@ router.get(
   "/",
   requiereRol(...ROLES_STAFF),
   ruta(async (req, res) => {
+    await vencerSinFallar();
     const condiciones = [];
     const valores = [];
 

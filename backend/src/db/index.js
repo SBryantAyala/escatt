@@ -935,6 +935,106 @@ async function migrarBajaTrabajosTerminales(client) {
   `);
 }
 
+// Módulo 3, entrega y validación de la documentación (HU-M3-06 a HU-M3-10).
+//  - El estado del TT declara de una vez todos los estados del modelo
+//    (entrega, presentación, evaluación y cierre), para que el Módulo 4 no
+//    tenga que volver a tocar la restricción.
+//  - Un TT que reprueba por incumplimiento, igual que uno en baja, deja libre
+//    la etapa: el índice único parcial lo ignora.
+//  - Cada entrega del alumno es una fila (reporte y acuse en disco, metadatos
+//    aquí); una carga nueva no borra las anteriores.
+//  - El visto bueno del director se guarda por entrega: si el alumno vuelve a
+//    entregar, el director revisa el documento nuevo.
+const ESTADOS_TT_MODELO = [
+  "inscrito",
+  "documentacion_entregada",
+  "listo_para_presentar",
+  "programado",
+  "en_evaluacion",
+  "calificacion_registrada",
+  "aprobado",
+  "no_acreditado_ordinario",
+  "solicita_extraordinario",
+  "evaluacion_extraordinaria",
+  "reprobado_definitivo",
+  "pendiente_documentos",
+  "concluido",
+  "reprobado_incumplimiento",
+  "requiere_nuevo_protocolo",
+  "requiere_ttr",
+  "baja",
+];
+
+async function migrarEntregaDocumentosTT(client) {
+  await client.query(`
+    ALTER TABLE trabajos_terminales
+      ADD COLUMN IF NOT EXISTS incumplimiento_motivo TEXT,
+      ADD COLUMN IF NOT EXISTS incumplimiento_en     TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS exento_vencimiento    BOOLEAN NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS resolucion_motivo     TEXT,
+      ADD COLUMN IF NOT EXISTS resolucion_por        INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS resolucion_en         TIMESTAMPTZ
+  `);
+
+  const { rows: restriccion } = await client.query(
+    `SELECT pg_get_constraintdef(oid) AS definicion
+       FROM pg_constraint
+      WHERE conrelid = 'trabajos_terminales'::regclass AND conname = 'trabajos_terminales_estado_check'`,
+  );
+  const completa = ESTADOS_TT_MODELO.every((e) => restriccion[0]?.definicion.includes(`'${e}'`));
+  if (!completa) {
+    const lista = ESTADOS_TT_MODELO.map((e) => `'${e}'`).join(", ");
+    await client.query(`
+      ALTER TABLE trabajos_terminales DROP CONSTRAINT IF EXISTS trabajos_terminales_estado_check;
+      ALTER TABLE trabajos_terminales
+        ADD CONSTRAINT trabajos_terminales_estado_check CHECK (estado IN (${lista}))
+    `);
+  }
+
+  const { rows: indice } = await client.query(
+    "SELECT indexdef FROM pg_indexes WHERE indexname = 'trabajos_terminales_protocolo_etapa_vigente_uidx'",
+  );
+  if (!indice[0]?.indexdef.includes("reprobado_incumplimiento")) {
+    await client.query(`
+      DROP INDEX IF EXISTS trabajos_terminales_protocolo_etapa_vigente_uidx;
+      CREATE UNIQUE INDEX trabajos_terminales_protocolo_etapa_vigente_uidx
+        ON trabajos_terminales (protocolo_id, etapa)
+        WHERE estado NOT IN ('baja', 'reprobado_incumplimiento')
+    `);
+  }
+
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS trabajos_terminales_entregas (
+      id              SERIAL      PRIMARY KEY,
+      tt_id           INTEGER     NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+      numero          INTEGER     NOT NULL,
+      reporte_archivo TEXT        NOT NULL,
+      reporte_nombre  TEXT        NOT NULL,
+      reporte_bytes   INTEGER     NOT NULL,
+      acuse_archivo   TEXT        NOT NULL,
+      acuse_nombre    TEXT        NOT NULL,
+      acuse_bytes     INTEGER     NOT NULL,
+      subida_por      INTEGER     REFERENCES usuarios(id) ON DELETE SET NULL,
+      subida_en       TIMESTAMPTZ NOT NULL DEFAULT now(),
+      estado          TEXT        NOT NULL DEFAULT 'pendiente'
+                                  CHECK (estado IN ('pendiente', 'aprobada', 'rechazada')),
+      revisada_por    INTEGER     REFERENCES usuarios(id) ON DELETE SET NULL,
+      revisada_en     TIMESTAMPTZ,
+      rechazo_motivo  TEXT,
+      UNIQUE (tt_id, numero),
+      CHECK (estado <> 'rechazada' OR rechazo_motivo IS NOT NULL)
+    );
+
+    CREATE TABLE IF NOT EXISTS trabajos_terminales_vistos_buenos (
+      id         SERIAL      PRIMARY KEY,
+      entrega_id INTEGER     NOT NULL REFERENCES trabajos_terminales_entregas(id) ON DELETE CASCADE,
+      docente_id INTEGER     NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+      creado_en  TIMESTAMPTZ NOT NULL DEFAULT now(),
+      UNIQUE (entrega_id, docente_id)
+    );
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -956,6 +1056,7 @@ async function initDb() {
     await migrarCalendario(client);
     await migrarTrabajosTerminales(client);
     await migrarBajaTrabajosTerminales(client);
+    await migrarEntregaDocumentosTT(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",

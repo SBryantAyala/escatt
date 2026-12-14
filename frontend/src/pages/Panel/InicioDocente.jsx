@@ -420,9 +420,17 @@ export default function InicioDocente({ usuario }) {
         </section>
       </div>
 
-      <p className="text-center text-xs text-slate-600">
-        Próximamente podrás consultar Trabajo Terminal y Presentaciones aquí.
-      </p>
+      <section aria-labelledby="inicio-tt-dirigidos" className="min-w-0">
+        <TituloSeccion id="inicio-tt-dirigidos">Trabajos terminales que diriges</TituloSeccion>
+        <p className="text-sm text-slate-700">
+          Consulta los TT de tus equipos y marca que revisaste el reporte cuando entreguen su documentación.
+        </p>
+        <div className="mt-2">
+          <EnlaceVerTodo to="/panel/tt-dirigidos">Ver mis TT dirigidos</EnlaceVerTodo>
+        </div>
+      </section>
+
+      <p className="text-center text-xs text-slate-600">Próximamente podrás consultar Presentaciones aquí.</p>
     </div>
   );
 }
