@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Etiqueta from "../../components/ui/Etiqueta";
 import { api } from "../../lib/api";
-import { formatearFecha } from "../../lib/fechas";
 import { nombresIntegrantes } from "../../lib/integrantes";
 import { claseBotonSecundario } from "../Protocolo/estilos";
 import DialogoMotivo from "./DialogoMotivo";
@@ -47,10 +46,7 @@ export default function Incumplimientos({ puedeResolver, refresco, onCambio }) {
                 <span>Periodo {c.periodo}</span>
                 <span>{nombresIntegrantes(c)}</span>
               </p>
-              <p className="mt-1">
-                {c.incumplimiento?.motivo}
-                {c.incumplimiento?.en ? ` (${formatearFecha(c.incumplimiento.en)})` : ""}
-              </p>
+              <p className="mt-1">{c.incumplimiento?.motivo}</p>
             </div>
             {puedeResolver && (
               <button
