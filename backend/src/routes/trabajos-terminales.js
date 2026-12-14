@@ -23,6 +23,7 @@ import {
 import { registrarBitacora } from "../lib/usuarios.js";
 import entregaRouter from "./trabajos-terminales-entrega.js";
 import seguimientoRouter from "./trabajos-terminales-seguimiento.js";
+import avancesRouter from "./trabajos-terminales-avances.js";
 import incumplimientosRouter from "./trabajos-terminales-incumplimientos.js";
 import validacionRouter from "./trabajos-terminales-validacion.js";
 import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
@@ -33,7 +34,7 @@ import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 // Entrega, validación, visto bueno e incumplimientos (rutas propias).
-router.use(entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter, seguimientoRouter);
+router.use(entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter, seguimientoRouter, avancesRouter);
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 

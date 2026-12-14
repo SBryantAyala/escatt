@@ -1051,6 +1051,22 @@ async function migrarAsignacionesSeguimientoTT(client) {
   `);
 }
 
+async function migrarAvancesTT(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS trabajos_terminales_avances (
+      id             SERIAL PRIMARY KEY,
+      tt_id          INTEGER NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+      docente_id     INTEGER NOT NULL REFERENCES docentes(usuario_id),
+      fecha          DATE NOT NULL,
+      observaciones  TEXT NOT NULL CHECK (char_length(btrim(observaciones)) BETWEEN 1 AND 2000),
+      creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+      actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS tt_avances_fecha_idx
+      ON trabajos_terminales_avances (tt_id, fecha DESC, id DESC);
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -1074,6 +1090,7 @@ async function initDb() {
     await migrarBajaTrabajosTerminales(client);
     await migrarEntregaDocumentosTT(client);
     await migrarAsignacionesSeguimientoTT(client);
+    await migrarAvancesTT(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",
