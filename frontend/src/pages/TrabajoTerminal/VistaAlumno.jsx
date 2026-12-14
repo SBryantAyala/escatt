@@ -3,9 +3,11 @@ import { Link } from "react-router-dom";
 import Esqueleto from "../../components/ui/Esqueleto";
 import { IconoFlujo } from "../../components/iconos";
 import { api } from "../../lib/api";
+import { ESTADOS_TT_ACTIVOS } from "../../lib/trabajosTerminales";
 import { claseBotonSecundario } from "../Protocolo/estilos";
 import EntregaDocumentos from "./EntregaDocumentos";
 import FichaTT from "./FichaTT";
+import SeguimientoEquipo from "./SeguimientoEquipo";
 
 // «Mi TT» (HU-M3-02): el TT inscrito de mi equipo. La API solo devuelve los
 // TT de los protocolos donde soy integrante.
@@ -63,6 +65,7 @@ export default function VistaAlumno() {
       {lista?.map((tt) => (
         <FichaTT key={tt.id} tt={tt}>
           <EntregaDocumentos tt={tt} onCambio={cargar} />
+          {ESTADOS_TT_ACTIVOS.includes(tt.estado) && <SeguimientoEquipo tt={tt} />}
         </FichaTT>
       ))}
     </div>

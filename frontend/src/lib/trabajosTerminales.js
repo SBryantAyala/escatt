@@ -36,6 +36,23 @@ export function estadoTT(estado) {
 // Reprobado por incumplimiento se resuelve por otra vía (art. 59), no con baja.
 export const ESTADOS_BAJA_PERMITIDA = ["inscrito", "documentacion_entregada", "listo_para_presentar"];
 
+// Estados en los que el TT sigue en curso: los mismos de ESTADOS_TT_ACTIVOS de
+// la API. Con ellos se asigna el seguimiento y se registran avances.
+export const ESTADOS_TT_ACTIVOS = ESTADOS_BAJA_PERMITIDA;
+
+// Seguimiento (parte 5): topes de la API y papeles de un docente en un TT.
+export const MAX_OBSERVACIONES = 2000;
+export const ETIQUETA_PAPEL = {
+  director: "Director",
+  sinodal: "Sinodal",
+  presidente_academia: "Presidente de academia",
+};
+
+// Calificación de seguimiento con coma decimal, p. ej. 8,5. Vacía = «—».
+export function formatearCalificacion(valor) {
+  return valor === null || valor === undefined ? "—" : Number(valor).toFixed(1).replace(".", ",");
+}
+
 // Tope de cada PDF de la entrega y del motivo de rechazo o resolución (los de la API).
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 export const MAX_MOTIVO = 500;
