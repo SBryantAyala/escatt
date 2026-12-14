@@ -164,9 +164,20 @@ export const SECCIONES = [
         ruta: "/panel/trabajo-terminal",
         etiqueta: "Trabajo Terminal",
         icono: IconoFlujo,
-        // Alumno (su TT) y CATT (listado y alta). Docentes y presidentes de
-        // academia entran cuando se defina su vista.
+        // Alumno (su TT) y CATT (listado, alta y validación). El docente ve
+        // los TT que dirige en la sección de abajo.
         roles: ["alumno", ...ROLES_CATT],
+      },
+      {
+        // «TT que diriges» (visto bueno del director). No va en la barra: los
+        // presidentes de academia ya llenan la barra inferior con cinco
+        // secciones; se entra desde el Inicio del docente.
+        clave: "tt-dirigidos",
+        ruta: "/panel/tt-dirigidos",
+        etiqueta: "TT que diriges",
+        icono: IconoFlujo,
+        roles: ["docente"],
+        oculto: true,
       },
       {
         clave: "presentaciones",

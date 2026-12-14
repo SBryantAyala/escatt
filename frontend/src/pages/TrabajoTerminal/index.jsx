@@ -3,8 +3,9 @@ import SeccionProximamente from "../Panel/SeccionProximamente";
 import VistaAlumno from "./VistaAlumno";
 import VistaCatt from "./VistaCatt";
 
-// Sección «Trabajo Terminal» (Módulo 3): el alumno ve el TT de su equipo y la
-// CATT lista y da de alta los TT inscritos.
+// Sección «Trabajo Terminal» (Módulo 3): el alumno ve el TT de su equipo y
+// entrega su documentación y la CATT lista, da de alta y valida. El docente ve
+// los TT que dirige en VistaDirector (ruta propia).
 export default function TrabajoTerminalPage({ actor }) {
   if (tieneRol(actor, ...ROLES_CATT)) return <VistaCatt actor={actor} />;
   if (tieneRol(actor, "alumno")) return <VistaAlumno />;

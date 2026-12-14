@@ -24,6 +24,7 @@ import { registrarBitacora } from "../lib/usuarios.js";
 import entregaRouter from "./trabajos-terminales-entrega.js";
 import incumplimientosRouter from "./trabajos-terminales-incumplimientos.js";
 import validacionRouter from "./trabajos-terminales-validacion.js";
+import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
 
 // Módulo 3 (Cursado de TT): alta del TT inscrito, alta por lote, baja y consulta
 // (HU-M3-01, HU-M3-02 y HU-M3-12). El TT nace de un protocolo aprobado y hereda
@@ -31,7 +32,7 @@ import validacionRouter from "./trabajos-terminales-validacion.js";
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 // Entrega, validación, visto bueno e incumplimientos (rutas propias).
-router.use(entregaRouter, validacionRouter, incumplimientosRouter);
+router.use(entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter);
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 
