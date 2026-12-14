@@ -13,6 +13,11 @@ cuatro routers que se montan dentro de él, todos bajo
 (`migrarTrabajosTerminales`, `migrarBajaTrabajosTerminales` y
 `migrarEntregaDocumentosTT` en `backend/src/db/index.js`).
 
+Desde la parte 5 el seguimiento del TT (grupo y profesor de seguimiento,
+avances, calificación de seguimiento y la consulta para docentes) tiene su propio
+documento: `docs/api-trabajos-terminales-seguimiento.md`. La ficha de TT trae
+además `seguimiento` y `avances_total` (ver allí).
+
 Todas las rutas requieren `Authorization: Bearer <token>`. Los errores son
 siempre `{ "error": "texto legible" }` con el código HTTP correspondiente
 (400 datos inválidos, 403 sin permiso, 404 no existe, 409 regla de negocio).
@@ -381,5 +386,6 @@ o de otra (no se pueden tener dos).
 
 `backend/pruebas/trabajos-terminales.mjs` (alta y consulta),
 `backend/pruebas/trabajos-terminales-baja-lote.mjs` (baja, aprobados sin TT y
-alta por lote) y `backend/pruebas/trabajos-terminales-entrega.mjs` (parte 4);
-ver `docs/pruebas.md`.
+alta por lote) y `backend/pruebas/trabajos-terminales-entrega.mjs` (parte 4) y
+`backend/pruebas/trabajos-terminales-seguimiento.mjs` (parte 5); ver
+`docs/pruebas.md`.

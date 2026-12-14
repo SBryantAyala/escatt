@@ -216,3 +216,50 @@ límite vencida (se corre el vencimiento al consultar, motivo con actor sistema,
 sin «Dar de baja»), resolución con motivo y la alumna puede entregar; 390 px sin
 desborde en la alumna (rechazo, historial, incumplimiento), la CATT, el director
 y el Calendario. Guarda 18 capturas numeradas.
+
+### Seguimiento del TT y consulta para docentes (205 verificaciones)
+
+`backend/pruebas/trabajos-terminales-seguimiento.mjs` (parte 5) también parte de
+una base recién sembrada y necesita las variables `PG*`. Crea calendarios
+(`2028-1`, `2028-2`, `2029-1`), tres TT, avances, calificaciones y bitácora, y
+cambia temporalmente el estado y la academia de algunos protocolos; todo se
+deshace en el `finally`. Se puede repetir sobre la misma base.
+
+```bash
+cd backend
+node pruebas/trabajos-terminales-seguimiento.mjs
+SECCIONES=EF node pruebas/trabajos-terminales-seguimiento.mjs   # solo algunas
+```
+
+| Sección | Qué verifica |
+| --- | --- |
+| A | migración (columnas, tablas y CHECK: un grupo sin profesor no cabe, la base rechaza calificaciones y asistencias fuera de rango) y bloque `seguimiento` de la ficha |
+| B | HU-M3-03: solo el ejecutivo asigna (403 al auxiliar, consulta, docente, administrador y alumno), grupo en mayúsculas, el director puede ser el profesor y otro docente también, reasignar exige motivo y queda en bitácora con lo anterior, historial, docentes elegibles (una cuenta revocada no aparece ni se puede asignar), estados que sí y no admiten asignación, «mis grupos» solo trae los TT del profesor |
+| C | asignación por lote: permisos, listas vacías, inválidas y de más de 50, un solo resultado con asignados y fallidos (el ya asignado pide motivo sin detener a los demás, un TT inexistente, un id repetido), reasignación por lote con motivo, repetir el lote |
+| D | HU-M3-04: quién registra (director y sinodal sí; ejecutivo, auxiliar, alumno y administrador 403; un docente sin relación y el presidente 404), fecha futura o inválida, observaciones vacías o largas, historial por rol, nadie edita la reunión de otro docente (ni otro sinodal), edición propia con bitácora, no cambian el estado, TT en baja solo lectura |
+| E | HU-M3-05: quién ve y quién captura (el director que no es profesor no), rangos y decimales, coma decimal, extremos 0 y 10, todo o nada, solo lo que cambió entra a la bitácora, no se borra lo que no se manda, el profesor anterior pierde el permiso, no hay calificación semestral |
+| F | cierre: el último día todavía se captura, pasado el cierre 409 y se sigue leyendo, sin etapa publicada no se bloquea, TT en baja o incumplimiento 409 |
+| G | HU-M3-11: director, sinodal y presidente de academia, docente sin relación, papeles combinados en una sola fila, protocolo turnado a otra academia, TT que ya no están en curso, `fecha_presentacion` presente y `null`, solo lectura |
+
+### Seguimiento del TT en la interfaz (71 verificaciones)
+
+`frontend/e2e/trabajo-terminal-seguimiento.mjs`. Mismos requisitos que las demás
+pruebas de interfaz (API y Vite levantados, `psql` con las variables `PG*`, base
+recién sembrada). Crea el calendario `2026-2` con la etapa «calificaciones de
+seguimiento» y tres TT; al terminar borra todo y restaura los protocolos.
+
+```bash
+cd frontend
+PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas node e2e/trabajo-terminal-seguimiento.mjs
+```
+
+Cubre: el Secretario Ejecutivo elige tres TT y les asigna grupo y profesor en un
+solo envío (grupo en mayúsculas, un solo aviso, bitácora), reasigna uno con
+motivo y ve el historial; auxiliar y consulta ven el grupo pero no asignan; el
+director registra, corrige y ve su reunión, un sinodal no puede editar la de
+otro, la presidenta de la academia solo lee; el profesor captura calificación y
+asistencia (fuera de rango y más de un decimal se bloquean sin guardar, coma
+decimal, persiste) y al pasar el cierre ya no hay campos; el alumno ve su grupo
+y las reuniones pero no la calificación; el Inicio docente ya no dice
+«próximamente»; 390 px sin desborde en CATT, director, profesor, alumno e Inicio.
+Guarda 13 capturas numeradas.

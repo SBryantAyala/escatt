@@ -231,7 +231,7 @@ try {
     (await filaBaja.getByRole("button", { name: /Dar de baja/ }).count()) === 0,
     "un TT en baja ya no ofrece «Dar de baja»",
   );
-  const detalleMotivo = filaBaja.locator("details");
+  const detalleMotivo = filaBaja.locator("details").filter({ hasText: "Ver motivo" });
   check(!(await detalleMotivo.evaluate((d) => d.open)), "el motivo va plegado en «Ver motivo»");
   await filaBaja.getByText("Ver motivo").click();
   await page.waitForTimeout(500);
