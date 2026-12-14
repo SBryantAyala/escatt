@@ -327,8 +327,8 @@ documentación y descargan los PDF, pero reciben 403 al validar.
   vencimiento antes de decidir.
 
 409 si el TT ya no está en `documentacion_entregada`, si la entrega no es la
-vigente o ya se resolvió (dos decisiones simultáneas: solo una procede), o si el
-TT ya venció. 404 si el TT no existe.
+vigente o ya se resolvió (dos decisiones simultáneas: solo una procede). El
+plazo de entrega vencido permite validar la documentación pendiente. 404 si el TT no existe.
 
 ## Visto bueno del director (HU-M3-08)
 
@@ -358,7 +358,7 @@ La función es `vencerTTsIncumplidos({ hoy })` en
 (una segunda corrida no cambia nada ni duplica la bitácora), que no toca
 `listo_para_presentar`, `baja`, TT con `exento_vencimiento` ni periodos sin
 fecha publicada. Corre al arrancar el servidor, cada `TT_VENCIMIENTO_MINUTOS`
-(60 por omisión) y antes de `GET /`, `GET /mio`, `GET /dirigidos`,
+(60 por omisión) y antes de `GET /`, `GET /mio`,
 `GET /incumplimientos` y de aprobar o rechazar. Las pruebas la importan y la
 llaman directo (con `hoy` para simular otra fecha).
 
@@ -378,6 +378,10 @@ tocar), queda la resolución en `resolucion_*` y en la bitácora
 (`resolver_incumplimiento_tt`, `fundamento: "art. 59"`). 409 si el TT no está en
 `reprobado_incumplimiento` o si el equipo ya tiene otro TT vigente de esa etapa
 o de otra (no se pueden tener dos).
+
+## Seguimiento y consultas por rol
+
+La [API de seguimiento del TT](api-trabajos-terminales-seguimiento.md) describe grupos, avances, calificaciones, plazos y listados por rol.
 
 ## Pruebas
 

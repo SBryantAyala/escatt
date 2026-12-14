@@ -25,6 +25,7 @@ import entregaRouter from "./trabajos-terminales-entrega.js";
 import seguimientoRouter from "./trabajos-terminales-seguimiento.js";
 import avancesRouter from "./trabajos-terminales-avances.js";
 import calificacionesRouter from "./trabajos-terminales-calificaciones.js";
+import consultasRouter from "./trabajos-terminales-consultas.js";
 import incumplimientosRouter from "./trabajos-terminales-incumplimientos.js";
 import validacionRouter from "./trabajos-terminales-validacion.js";
 import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
@@ -35,7 +36,10 @@ import vistoBuenoRouter from "./trabajos-terminales-visto-bueno.js";
 const router = Router();
 router.use(autenticar, exigeCambioResuelto);
 // Entrega, validación, visto bueno e incumplimientos (rutas propias).
-router.use(entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter, seguimientoRouter, avancesRouter, calificacionesRouter);
+router.use(
+  entregaRouter, validacionRouter, vistoBuenoRouter, incumplimientosRouter,
+  seguimientoRouter, avancesRouter, calificacionesRouter, consultasRouter,
+);
 
 const texto = (v) => (typeof v === "string" ? v.trim() : "");
 
@@ -260,6 +264,24 @@ router.get(
       }
       valores.push(etapa);
       condiciones.push(`t.etapa = $${valores.length}`);
+    }
+
+    const grupo = texto(req.query.grupo);
+    if (req.query.grupo !== undefined && (!grupo || grupo.length > 50)) {
+      return res.status(400).json({ error: "grupo debe tener de 1 a 50 caracteres" });
+    }
+    if (grupo) {
+      valores.push(grupo);
+      condiciones.push(`seg.grupo = $${valores.length}`);
+    }
+
+    const sinProfesor = req.query.sin_profesor;
+    if (sinProfesor !== undefined) {
+      if (sinProfesor !== "true" && sinProfesor !== "false") {
+        return res.status(400).json({ error: "sin_profesor debe ser true o false" });
+      }
+      valores.push(sinProfesor === "true");
+      condiciones.push(`(seg.docente_id IS NULL) = $${valores.length}`);
     }
 
     const { rows } = await pool.query(

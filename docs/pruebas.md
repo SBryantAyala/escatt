@@ -119,7 +119,7 @@ SECCIONES=CD node pruebas/trabajos-terminales-baja-lote.mjs   # solo algunas
 | F | lote vacío, sin lista, ids inválidos, etapa y periodo inválidos, 51 protocolos (400) y 50 (200) |
 | G | altas simultáneas del mismo protocolo, por lote e individual: solo una procede |
 
-### Entrega y validación de la documentación del Módulo 3 (201 verificaciones)
+### Entrega y validación de la documentación del Módulo 3 (200 a 201 verificaciones)
 
 `backend/pruebas/trabajos-terminales-entrega.mjs` también parte de una base
 recién sembrada y necesita las variables `PG*` (importa y llama directo
@@ -216,3 +216,24 @@ límite vencida (se corre el vencimiento al consultar, motivo con actor sistema,
 sin «Dar de baja»), resolución con motivo y la alumna puede entregar; 390 px sin
 desborde en la alumna (rechazo, historial, incumplimiento), la CATT, el director
 y el Calendario. Guarda 18 capturas numeradas.
+
+### Seguimiento y consultas por rol del Módulo 3 (92 verificaciones)
+
+Con una base recreada y sembrada que contenga `pruebas` en el nombre y
+`PGDATABASE` exportado, arranca la API después de aplicar las migraciones
+(ejecuta los seeds en esa misma base).
+
+```bash
+cd backend
+node pruebas/trabajos-terminales-seguimiento.mjs
+```
+
+La suite valida asignación y reasignación, lote parcial, bitácora, avances por
+autor, privacidad de calificaciones por alumno, cierre del Calendario publicado
+y consultas por rol. Borra en `finally` los TT, calendario, bitácora y sesiones
+creados para la prueba.
+
+Para comprobar todas las suites de backend, usa una base recién sembrada por
+suite. `calendario.mjs` necesita dos APIs apuntando a su misma base de pruebas.
+`API_URL` apunta a la API con `CALENDARIO_ESTRICTO=false` y
+`API_URL_ESTRICTA` a la API con `CALENDARIO_ESTRICTO=true`.

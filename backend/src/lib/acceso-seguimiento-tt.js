@@ -32,4 +32,3 @@ export function permisosSeguimientoTT(usuario, tt) {
 }
 
 export const ERROR_TT_NO_VISIBLE = { status: 404, error: "El TT no existe" };
-
