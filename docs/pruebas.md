@@ -119,6 +119,34 @@ SECCIONES=CD node pruebas/trabajos-terminales-baja-lote.mjs   # solo algunas
 | F | lote vacío, sin lista, ids inválidos, etapa y periodo inválidos, 51 protocolos (400) y 50 (200) |
 | G | altas simultáneas del mismo protocolo, por lote e individual: solo una procede |
 
+### Entrega y validación de la documentación del Módulo 3 (200 verificaciones)
+
+`backend/pruebas/trabajos-terminales-entrega.mjs` también parte de una base
+recién sembrada y necesita las variables `PG*` (importa y llama directo
+`vencerTTsIncumplidos`). Crea calendarios (`2026-2`, `2027-1`, `2027-2`), TT,
+entregas y PDF de prueba; todo se deshace en el `finally`, incluidos los
+archivos del disco, los calendarios y los estados de protocolo. Se puede repetir
+sobre la misma base.
+
+```bash
+cd backend
+node pruebas/trabajos-terminales-entrega.mjs
+SECCIONES=CE node pruebas/trabajos-terminales-entrega.mjs   # solo algunas
+```
+
+| Sección | Qué prueba |
+|---|---|
+| A | etapas del TT en el Calendario: roles, etapa inventada, fechas inválidas, repetida, publicar con y sin ellas, orden de lectura, agregar y corregir tras publicar (incluida una etapa que ya empezó), fin en el pasado (400), etapa terminada (409), bitácora |
+| B | el CHECK acepta los 17 estados y rechaza uno inventado; `inscrito`, `documentacion_entregada` y `listo_para_presentar` siguen activos (409 e índice único); `reprobado_incumplimiento` y `baja` liberan la etapa |
+| C | subida: 401/403/404 por rol y por equipo ajeno, sin archivo, vacío, texto disfrazado de PDF, ZIP, PDF truncado y de más de 10 MB; entrega válida (archivos en disco con el mismo contenido, nombre aleatorio, bitácora); reentrega 409; compañero de equipo; dos subidas simultáneas |
+| D | fecha límite: sin calendario avisa y no bloquea, después de la fecha 409, el último día todavía se entrega, mover la fecha en el Calendario cambia el resultado sin tocar código |
+| E | validación: solo el ejecutivo (403 al auxiliar, consulta, docente, alumno y administrador), motivo vacío o de más de 500, entrega que no es la vigente, rechazo y reentrega con historial intacto y archivos conservados, aprobar y volver a aprobar, aprobar y rechazar a la vez |
+| F | descarga: 401, quién sí (CATT, equipo, director) y quién no (alumno ajeno, otro docente, administrador: 404), archivo que falta en disco sin revelar rutas, entrega de otro TT |
+| G | visto bueno: solo el director del TT, `/dirigidos`, no cambia el estado, segundo visto bueno 409, entrega rechazada y entrega nueva sin vistos buenos |
+| H | vencimiento: `inscrito` y `documentacion_entregada` vencen, `listo_para_presentar`, sin fecha y dentro del plazo no; bitácora con actor «sistema»; idempotencia; parámetro `hoy`; se dispara al listar y en `/mio`; aprobar tras vencer 409; lista de incumplimientos; la etapa queda libre |
+| I | resolver un caso (art. 59): solo el ejecutivo, motivo, otro TT activo del equipo (409), el TT vuelve a inscrito con plazo extendido, se puede entregar y validar, el vencimiento ya no lo toca |
+| J | baja en `documentacion_entregada` y `listo_para_presentar` (200), no en `reprobado_incumplimiento` (409), el alumno sigue sin ver el motivo de la baja |
+
 ### Interfaz del Módulo 3 (27 verificaciones)
 
 Necesita la API y Vite levantados y `psql` con las variables `PG*` apuntando a la
@@ -162,3 +190,29 @@ PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas n
 | F | `catt_auxiliar` da de baja y ve el bloque; `catt_consulta` no ve botones, bloque ni columna «Acciones» |
 | G | el alumno ve su TT en baja («Baja el …») sin el motivo interno |
 | H | 390 px sin desborde horizontal y sin errores de consola |
+
+### Entrega y validación de la documentación en la interfaz (54 verificaciones)
+
+`frontend/e2e/trabajo-terminal-entrega.mjs`. Mismos requisitos que las demás
+pruebas de interfaz (API y Vite levantados, `psql` con las variables `PG*`, base
+recién sembrada; la API necesita escribir en su carpeta de documentos). Crea los
+calendarios `2026-2` y `2027-1` con etapas del TT y dos TT, y al terminar borra
+todo, incluidos los PDF de prueba y los archivos de la carpeta de documentos.
+
+```bash
+cd frontend
+PGHOST=localhost PGUSER=escatt PGPASSWORD=escatt_dev PGDATABASE=escatt_pruebas node e2e/trabajo-terminal-entrega.mjs
+```
+
+Cubre: etapas del TT en el Calendario (encabezado «Trabajo Terminal», nota,
+etapas sin fechas que se agregan después de publicar); la alumna entrega
+(fecha límite leída del Calendario, errores por campo, un archivo que no es PDF
+se rechaza sin guardar nada, entrega válida, archivos en disco, bitácora); el
+director marca su visto bueno desde su Inicio; auxiliar y consulta ven y
+descargan, pero no aprueban ni rechazan; el Secretario Ejecutivo descarga,
+rechaza (sin motivo se bloquea), la alumna ve el motivo y reentrega con el
+historial de dos entregas, y la CATT aprueba (TT listo para presentar); fecha
+límite vencida (se corre el vencimiento al consultar, motivo con actor sistema,
+sin «Dar de baja»), resolución con motivo y la alumna puede entregar; 390 px sin
+desborde en la alumna (rechazo, historial, incumplimiento), la CATT, el director
+y el Calendario. Guarda 18 capturas numeradas.
