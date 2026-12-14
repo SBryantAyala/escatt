@@ -2,12 +2,12 @@ import { ROLES_CATT, tieneRol } from "../../lib/roles";
 import SeccionProximamente from "../Panel/SeccionProximamente";
 import VistaAlumno from "./VistaAlumno";
 import VistaCatt from "./VistaCatt";
+import VistaDocente from "./VistaDocente";
 
-// Sección «Trabajo Terminal» (Módulo 3): el alumno ve el TT de su equipo y la
-// CATT lista y da de alta los TT inscritos.
 export default function TrabajoTerminalPage({ actor }) {
   if (tieneRol(actor, ...ROLES_CATT)) return <VistaCatt actor={actor} />;
-  if (tieneRol(actor, "alumno")) return <VistaAlumno />;
+  if (tieneRol(actor, "docente")) return <VistaDocente actor={actor} />;
+  if (tieneRol(actor, "alumno")) return <VistaAlumno actor={actor} />;
   return (
     <SeccionProximamente
       titulo="Trabajo Terminal"

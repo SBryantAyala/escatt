@@ -12,11 +12,8 @@ import { claseBotonSecundario, claseInput, claseLabel } from "../Protocolo/estil
 import AprobadosSinTT from "./AprobadosSinTT";
 import DialogoBaja from "./DialogoBaja";
 import FormularioAlta from "./FormularioAlta";
+import PanelEvaluacionTT from "./PanelEvaluacionTT";
 
-// Listado de TT inscritos para la CATT (HU-M3-02), con filtros por periodo y
-// etapa. Secretario Ejecutivo y personal auxiliar además dan de alta (por lote
-// desde «Aprobados sin TT», o uno solo con el formulario de respaldo) y de
-// baja; Consulta solo lee.
 export default function VistaCatt({ actor }) {
   const puedeGestionar = tieneRol(actor, ...ROLES_GESTION);
   const [filtros, setFiltros] = useState({ periodo: "", etapa: "" });
@@ -26,6 +23,7 @@ export default function VistaCatt({ actor }) {
   const [alta, setAlta] = useState(false);
   const [sinTT, setSinTT] = useState(null);
   const [ttBaja, setTtBaja] = useState(null);
+  const [ttEvaluacionId, setTtEvaluacionId] = useState(null);
 
   const cargar = useCallback(() => {
     setLista(null);
@@ -38,8 +36,6 @@ export default function VistaCatt({ actor }) {
       .then((datos) => {
         const filas = Array.isArray(datos) ? datos : [];
         setLista(filas);
-        // Las opciones del filtro son los periodos que ya se vieron: no
-        // desaparecen al filtrar por uno.
         setPeriodos((previos) => [...new Set([...previos, ...filas.map((t) => t.periodo)])].sort());
       })
       .catch((e) => setErrorCarga(e.message));
@@ -49,9 +45,6 @@ export default function VistaCatt({ actor }) {
     cargar();
   }, [cargar]);
 
-  // Los aprobados sin TT alimentan el bloque de alta por lote y el formulario
-  // de respaldo; ambos se abren ya con la lista cargada para no mostrar «no
-  // hay protocolos» un instante antes de tenerla.
   const cargarSinTT = useCallback(() => {
     if (!puedeGestionar) return;
     api("/api/trabajos-terminales/aprobados-sin-tt")
@@ -63,7 +56,6 @@ export default function VistaCatt({ actor }) {
     cargarSinTT();
   }, [cargarSinTT]);
 
-  // Tras un alta, un lote o una baja cambian las dos listas.
   const refrescar = useCallback(() => {
     cargar();
     cargarSinTT();
@@ -83,7 +75,7 @@ export default function VistaCatt({ actor }) {
               <h1 className="text-2xl font-bold text-slate-900">Trabajos Terminales</h1>
               {!puedeGestionar && <Etiqueta variante="neutro">Solo lectura</Etiqueta>}
             </div>
-            <p className="mt-1 text-sm text-slate-600">TT inscritos por periodo y etapa</p>
+            <p className="mt-1 text-sm text-slate-600">TT inscritos, evaluación y cierre por periodo y etapa</p>
           </div>
         </div>
         {puedeGestionar && !alta && (
@@ -153,7 +145,11 @@ export default function VistaCatt({ actor }) {
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           <p className="min-w-0 flex-1">No se pudieron cargar los trabajos terminales. {errorCarga}</p>
-          <button type="button" onClick={refrescar} className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}>
+          <button
+            type="button"
+            onClick={refrescar}
+            className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}
+          >
             Reintentar
           </button>
         </div>
@@ -177,9 +173,7 @@ export default function VistaCatt({ actor }) {
                 <th scope="col" className="py-2 pr-4 font-semibold">Directores</th>
                 <th scope="col" className="py-2 pr-4 font-semibold">Estado</th>
                 <th scope="col" className="py-2 pr-4 font-semibold">Alta</th>
-                {puedeGestionar && (
-                  <th scope="col" className="py-2 pr-4 font-semibold">Acciones</th>
-                )}
+                <th scope="col" className="py-2 pr-4 font-semibold">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -188,7 +182,11 @@ export default function VistaCatt({ actor }) {
                 return (
                   <tr key={tt.id} className="border-b border-slate-100 align-top last:border-0">
                     <th scope="row" className="py-3 pl-4 pr-4 font-semibold text-slate-900">{tt.titulo}</th>
-                    <td className="py-3 pr-4"><Etiqueta variante="info" className="whitespace-nowrap">{tt.etapa}</Etiqueta></td>
+                    <td className="py-3 pr-4">
+                      <Etiqueta variante="info" className="whitespace-nowrap">
+                        {tt.etapa}
+                      </Etiqueta>
+                    </td>
                     <td className="py-3 pr-4 text-slate-700">{tt.periodo}</td>
                     <td className="py-3 pr-4 text-slate-700">{nombresIntegrantes(tt)}</td>
                     <td className="py-3 pr-4 text-slate-700">{tt.directores.map(nombreDirector).join(", ")}</td>
@@ -206,9 +204,18 @@ export default function VistaCatt({ actor }) {
                       )}
                     </td>
                     <td className="py-3 pr-4 text-slate-700">{formatearFecha(tt.alta_en)}</td>
-                    {puedeGestionar && (
-                      <td className="py-2 pr-4">
+                    <td className="py-2 pr-4">
+                      <div className="flex flex-wrap gap-2">
                         {tt.estado !== "baja" && (
+                          <button
+                            type="button"
+                            onClick={() => setTtEvaluacionId(tt.id)}
+                            className={`${claseBotonSecundario} whitespace-nowrap`}
+                          >
+                            Evaluar / Cierre
+                          </button>
+                        )}
+                        {puedeGestionar && tt.estado !== "baja" && (
                           <button
                             type="button"
                             onClick={() => setTtBaja(tt)}
@@ -218,14 +225,18 @@ export default function VistaCatt({ actor }) {
                             Dar de baja
                           </button>
                         )}
-                      </td>
-                    )}
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+
+      {ttEvaluacionId && (
+        <PanelEvaluacionTT ttId={ttEvaluacionId} actor={actor} onActualizado={refrescar} />
       )}
 
       {puedeGestionar && (

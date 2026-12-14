@@ -1,14 +1,26 @@
-// Módulo 3: TT inscrito. Espejo de backend/src/lib/trabajos-terminales.js.
 export const ETAPAS_TT = [
   { valor: "TT-I", etiqueta: "TT-I" },
   { valor: "TT-II", etiqueta: "TT-II" },
   { valor: "TTR", etiqueta: "TTR" },
 ];
 
-// La API maneja "inscrito" y "baja"; los demás estados llegan con los módulos
-// 3 y 4. Un estado desconocido se muestra tal cual, en neutro.
 const ESTADOS_TT = {
   inscrito: { etiqueta: "Inscrito", variante: "info" },
+  documentacion_entregada: { etiqueta: "Documentación entregada", variante: "info" },
+  listo_para_presentar: { etiqueta: "Listo para presentar", variante: "info" },
+  programado: { etiqueta: "Programado", variante: "info" },
+  en_evaluacion: { etiqueta: "En evaluación", variante: "alerta" },
+  calificacion_registrada: { etiqueta: "Calificación registrada", variante: "info" },
+  aprobado: { etiqueta: "Aprobado", variante: "exito" },
+  no_acreditado_ordinario: { etiqueta: "No acreditado ordinario", variante: "alerta" },
+  solicita_extraordinario: { etiqueta: "Solicita extraordinario", variante: "alerta" },
+  evaluacion_extraordinaria: { etiqueta: "En evaluación extraordinaria", variante: "alerta" },
+  reprobado_definitivo: { etiqueta: "Reprobado definitivo", variante: "peligro" },
+  pendiente_documentos: { etiqueta: "Pendiente de documentos", variante: "alerta" },
+  concluido: { etiqueta: "Concluido", variante: "exito" },
+  reprobado_incumplimiento: { etiqueta: "Reprobado por incumplimiento", variante: "peligro" },
+  requiere_nuevo_protocolo: { etiqueta: "Requiere nuevo protocolo", variante: "peligro" },
+  requiere_ttr: { etiqueta: "Requiere TTR", variante: "peligro" },
   baja: { etiqueta: "Baja", variante: "alerta" },
 };
 
@@ -16,10 +28,6 @@ export function estadoTT(estado) {
   return ESTADOS_TT[estado] ?? { etiqueta: estado, variante: "neutro" };
 }
 
-// Periodos que se ofrecen al dar de alta un TT. Es una lista cerrada para que
-// nadie escriba un periodo con otro formato y el filtro del listado (que
-// compara el texto tal cual) deje de encontrarlo: el del protocolo, los dos
-// semestres siguientes (en el mismo formato) y los que ya tienen algún TT.
 const PERIODO = /^(\d{2}|\d{4})([-/])([12])$/;
 
 function siguientePeriodo(periodo) {
@@ -43,11 +51,8 @@ export function opcionesPeriodo(periodoBase, periodosExistentes = []) {
   return [...opciones].sort();
 }
 
-// Tope de protocolos por alta por lote (el mismo de la API).
 export const MAX_LOTE = 50;
 
-// Opciones de periodo del alta por lote: las de cada protocolo pendiente (el
-// suyo y los dos siguientes) y los que ya tienen algún TT.
 export function periodosParaLote(aprobados, periodosUsados = []) {
   const todos = new Set(periodosUsados);
   for (const p of aprobados) for (const o of opcionesPeriodo(p.periodo)) todos.add(o);
