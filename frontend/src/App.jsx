@@ -26,6 +26,7 @@ import SesionesPage from "./pages/Sesiones";
 import SesionDetalle from "./pages/Sesiones/Detalle";
 import TrabajoTerminalPage from "./pages/TrabajoTerminal";
 import VistaDirector from "./pages/TrabajoTerminal/VistaDirector";
+import VistaSeguimiento from "./pages/TrabajoTerminal/VistaSeguimiento";
 import SeccionProximamente from "./pages/Panel/SeccionProximamente";
 import AltaPage from "./pages/Usuarios/Alta";
 import DetallePage from "./pages/Usuarios/Detalle";
@@ -1159,6 +1160,10 @@ function TtDirigidosRoute() {
   return <VistaDirector actor={usuario} />;
 }
 
+function TtSeguimientoRoute() {
+  return <VistaSeguimiento />;
+}
+
 function SesionesRoute() {
   const { usuario } = useSesion();
   return <SesionesPage actor={usuario} />;
@@ -1375,6 +1380,14 @@ function AppRoutes() {
           element={
             <RequiereRol clave="tt-dirigidos">
               <TtDirigidosRoute />
+            </RequiereRol>
+          }
+        />
+        <Route
+          path="tt-seguimiento"
+          element={
+            <RequiereRol clave="tt-seguimiento">
+              <TtSeguimientoRoute />
             </RequiereRol>
           }
         />
