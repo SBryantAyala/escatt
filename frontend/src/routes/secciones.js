@@ -180,6 +180,27 @@ export const SECCIONES = [
         oculto: true,
       },
       {
+        // Consulta de los TT en curso del docente y del presidente de academia
+        // (HU-M3-11), con los avances de sus TT. Oculta por la misma razón.
+        clave: "tt-consulta",
+        ruta: "/panel/tt-consulta",
+        etiqueta: "TT en curso",
+        icono: IconoFlujo,
+        roles: ["docente"],
+        oculto: true,
+      },
+      {
+        // «Seguimiento de mis grupos» (HU-M3-03 y HU-M3-05): el profesor de
+        // seguimiento captura calificación y asistencia. Se entra desde el
+        // Inicio del docente cuando tiene un grupo asignado.
+        clave: "tt-seguimiento",
+        ruta: "/panel/tt-seguimiento",
+        etiqueta: "Seguimiento de mis grupos",
+        icono: IconoFlujo,
+        roles: ["docente"],
+        oculto: true,
+      },
+      {
         clave: "presentaciones",
         ruta: "/panel/presentaciones",
         etiqueta: "Presentaciones",

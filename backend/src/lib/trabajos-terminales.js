@@ -1,5 +1,5 @@
 import { SQL_DIRECTORES } from "../routes/protocolos.js";
-import { ETAPA_ENTREGA_TT, hoyCatt } from "./calendario.js";
+import { ETAPA_CALIFICACIONES_SEGUIMIENTO, ETAPA_ENTREGA_TT, hoyCatt } from "./calendario.js";
 import { sqlIntegrantes } from "./equipo.js";
 import { registrarBitacora } from "./usuarios.js";
 
@@ -65,6 +65,15 @@ export const SELECT_FICHA_TT = `
   SELECT t.id, t.protocolo_id, t.etapa, t.periodo, t.estado, t.alta_en,
          t.baja_motivo, t.baja_en,
          t.exento_vencimiento, t.incumplimiento_motivo, t.incumplimiento_en,
+         t.grupo, t.profesor_seguimiento_id, t.seguimiento_asignado_en,
+         (SELECT concat_ws(' ', up.nombre, up.apellido_paterno, up.apellido_materno)
+            FROM usuarios up WHERE up.id = t.profesor_seguimiento_id) AS profesor_seguimiento_nombre,
+         (SELECT to_char(a.fin, 'YYYY-MM-DD')
+            FROM calendario_actividades a
+            JOIN calendario_periodo c ON c.periodo = a.periodo
+           WHERE a.periodo = t.periodo AND a.etapa = '${ETAPA_CALIFICACIONES_SEGUIMIENTO}'
+             AND c.publicado_en IS NOT NULL) AS fecha_cierre_seguimiento,
+         (SELECT count(*)::int FROM trabajos_terminales_avances av WHERE av.tt_id = t.id) AS avances_total,
          (SELECT to_char(a.fin, 'YYYY-MM-DD')
             FROM calendario_actividades a
             JOIN calendario_periodo c ON c.periodo = a.periodo
@@ -122,6 +131,7 @@ export function serializarTT(r, { publico = false } = {}) {
   const fechaLimite = r.fecha_limite_entrega ?? null;
   const puedeEntregar =
     r.estado === ESTADO_INSCRITO && (!fechaLimite || hoyCatt() <= fechaLimite || r.exento_vencimiento === true);
+  const cierre = r.fecha_cierre_seguimiento ?? null;
   return {
     id: r.id,
     protocolo_id: r.protocolo_id,
@@ -136,6 +146,20 @@ export function serializarTT(r, { publico = false } = {}) {
     plazo_extendido: r.exento_vencimiento === true,
     entregas_total: r.entregas_total ?? 0,
     entrega: r.entrega ?? null,
+    // Grupo y profesor de seguimiento (HU-M3-03). `captura_abierta` dice si
+    // todavía se puede capturar la calificación de seguimiento (HU-M3-05): el TT
+    // sigue en curso y no ha pasado el cierre del Calendario; sin fecha
+    // publicada no se bloquea.
+    seguimiento: {
+      grupo: r.grupo ?? null,
+      profesor: r.profesor_seguimiento_id
+        ? { id: r.profesor_seguimiento_id, nombre: r.profesor_seguimiento_nombre }
+        : null,
+      asignado_en: r.seguimiento_asignado_en ?? null,
+      fecha_cierre: cierre,
+      captura_abierta: ESTADOS_TT_ACTIVOS.includes(r.estado) && (!cierre || hoyCatt() <= cierre),
+    },
+    avances_total: r.avances_total ?? 0,
     incumplimiento:
       r.estado === ESTADO_INCUMPLIMIENTO ? { motivo: r.incumplimiento_motivo, en: r.incumplimiento_en } : null,
     integrantes: r.integrantes ?? [],

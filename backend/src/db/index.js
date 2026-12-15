@@ -1035,6 +1035,70 @@ async function migrarEntregaDocumentosTT(client) {
   `);
 }
 
+// Módulo 3, seguimiento del TT (HU-M3-03): grupo y profesor de seguimiento.
+// Van juntos: o el TT tiene los dos o no tiene ninguno. El profesor es un
+// docente cualquiera (puede ser también director o sinodal). La historia de
+// asignaciones y reasignaciones vive en la bitácora.
+async function migrarSeguimientoTT(client) {
+  await client.query(`
+    ALTER TABLE trabajos_terminales
+      ADD COLUMN IF NOT EXISTS grupo                   TEXT,
+      ADD COLUMN IF NOT EXISTS profesor_seguimiento_id INTEGER REFERENCES docentes(usuario_id),
+      ADD COLUMN IF NOT EXISTS seguimiento_asignado_por INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS seguimiento_asignado_en  TIMESTAMPTZ
+  `);
+  const { rows } = await client.query(
+    "SELECT 1 FROM pg_constraint WHERE conrelid = 'trabajos_terminales'::regclass AND conname = 'trabajos_terminales_seguimiento_completo_check'",
+  );
+  if (!rows[0]) {
+    await client.query(`
+      ALTER TABLE trabajos_terminales
+        ADD CONSTRAINT trabajos_terminales_seguimiento_completo_check
+        CHECK ((grupo IS NULL) = (profesor_seguimiento_id IS NULL))
+    `);
+  }
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS trabajos_terminales_profesor_seguimiento_idx
+      ON trabajos_terminales (profesor_seguimiento_id)
+  `);
+}
+
+// Módulo 3, avances (HU-M3-04): reuniones de avance que registran el director
+// o un sinodal del TT. Cada reunión es de quien la registró.
+async function migrarAvancesTT(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS trabajos_terminales_avances (
+      id            SERIAL      PRIMARY KEY,
+      tt_id         INTEGER     NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+      docente_id    INTEGER     NOT NULL REFERENCES docentes(usuario_id),
+      fecha         DATE        NOT NULL,
+      observaciones TEXT        NOT NULL CHECK (length(btrim(observaciones)) > 0),
+      creado_en     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      editado_en    TIMESTAMPTZ
+    );
+
+    CREATE INDEX IF NOT EXISTS trabajos_terminales_avances_tt_idx
+      ON trabajos_terminales_avances (tt_id, fecha DESC, id DESC);
+  `);
+}
+
+// Módulo 3, calificación de seguimiento y asistencia (HU-M3-05): una fila por
+// alumno del equipo y TT. Cualquiera de los dos valores puede estar vacío
+// mientras no se capture; fuera de rango no se guarda.
+async function migrarCalificacionesSeguimientoTT(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS trabajos_terminales_seguimiento (
+      tt_id         INTEGER      NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+      alumno_id     INTEGER      NOT NULL REFERENCES alumnos(usuario_id),
+      calificacion  NUMERIC(3,1) CHECK (calificacion >= 0 AND calificacion <= 10),
+      asistencia    INTEGER      CHECK (asistencia >= 0 AND asistencia <= 100),
+      capturada_por INTEGER      REFERENCES usuarios(id) ON DELETE SET NULL,
+      actualizada_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (tt_id, alumno_id)
+    );
+  `);
+}
+
 async function initDb() {
   const client = await pool.connect();
   try {
@@ -1057,6 +1121,9 @@ async function initDb() {
     await migrarTrabajosTerminales(client);
     await migrarBajaTrabajosTerminales(client);
     await migrarEntregaDocumentosTT(client);
+    await migrarSeguimientoTT(client);
+    await migrarAvancesTT(client);
+    await migrarCalificacionesSeguimientoTT(client);
     // creado_en se agregó después del CREATE TABLE original de elegibilidad.
     await client.query(
       "ALTER TABLE elegibilidad ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ NOT NULL DEFAULT now()",
