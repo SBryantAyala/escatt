@@ -16,6 +16,7 @@ import DialogoBaja from "./DialogoBaja";
 import FormularioAlta from "./FormularioAlta";
 import Incumplimientos from "./Incumplimientos";
 import RevisionDocumentacion from "./RevisionDocumentacion";
+import PanelEvaluacionTT from "./PanelEvaluacionTT";
 
 // Listado de TT inscritos para la CATT (HU-M3-02), con filtros por periodo,
 // etapa, estado y seguimiento. El Secretario Ejecutivo asigna el grupo y el
@@ -24,6 +25,8 @@ import RevisionDocumentacion from "./RevisionDocumentacion";
 // (por lote desde «Aprobados sin TT», o uno solo con el formulario de respaldo)
 // y de baja; Consulta solo lee. Toda la CATT ve y descarga la documentación
 // entregada (HU-M3-07); aprobarla o rechazarla es solo del Secretario Ejecutivo.
+// Desde «Evaluar / Cierre» el Secretario Ejecutivo y el personal auxiliar abren
+// la evaluación y el cierre del TT (Módulo 4); Consulta no lo ve.
 export default function VistaCatt({ actor }) {
   const puedeGestionar = tieneRol(actor, ...ROLES_GESTION);
   const puedeValidar = tieneRol(actor, "catt_ejecutivo");
@@ -38,6 +41,7 @@ export default function VistaCatt({ actor }) {
   const [alta, setAlta] = useState(false);
   const [sinTT, setSinTT] = useState(null);
   const [ttBaja, setTtBaja] = useState(null);
+  const [ttEvaluacionId, setTtEvaluacionId] = useState(null);
 
   const cargar = useCallback(() => {
     setLista(null);
@@ -50,8 +54,6 @@ export default function VistaCatt({ actor }) {
       .then((datos) => {
         const filas = Array.isArray(datos) ? datos : [];
         setLista(filas);
-        // Las opciones del filtro son los periodos que ya se vieron: no
-        // desaparecen al filtrar por uno.
         setPeriodos((previos) => [...new Set([...previos, ...filas.map((t) => t.periodo)])].sort());
       })
       .catch((e) => setErrorCarga(e.message));
@@ -61,9 +63,6 @@ export default function VistaCatt({ actor }) {
     cargar();
   }, [cargar]);
 
-  // Los aprobados sin TT alimentan el bloque de alta por lote y el formulario
-  // de respaldo; ambos se abren ya con la lista cargada para no mostrar «no
-  // hay protocolos» un instante antes de tenerla.
   const cargarSinTT = useCallback(() => {
     if (!puedeGestionar) return;
     api("/api/trabajos-terminales/aprobados-sin-tt")
@@ -75,7 +74,6 @@ export default function VistaCatt({ actor }) {
     cargarSinTT();
   }, [cargarSinTT]);
 
-  // Tras un alta, un lote o una baja cambian las dos listas.
   const refrescar = useCallback(() => {
     cargar();
     cargarSinTT();
@@ -123,7 +121,7 @@ export default function VistaCatt({ actor }) {
               <h1 className="text-2xl font-bold text-slate-900">Trabajos Terminales</h1>
               {!puedeGestionar && <Etiqueta variante="neutro">Solo lectura</Etiqueta>}
             </div>
-            <p className="mt-1 text-sm text-slate-600">TT inscritos por periodo y etapa</p>
+            <p className="mt-1 text-sm text-slate-600">TT inscritos, evaluación y cierre por periodo y etapa</p>
           </div>
         </div>
         {puedeGestionar && !alta && (
@@ -248,7 +246,11 @@ export default function VistaCatt({ actor }) {
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           <p className="min-w-0 flex-1">No se pudieron cargar los trabajos terminales. {errorCarga}</p>
-          <button type="button" onClick={refrescar} className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}>
+          <button
+            type="button"
+            onClick={refrescar}
+            className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}
+          >
             Reintentar
           </button>
         </div>
@@ -372,6 +374,15 @@ export default function VistaCatt({ actor }) {
                             {puedeValidar && tt.estado === "documentacion_entregada" ? "Revisar documentación" : "Ver documentación"}
                           </button>
                         )}
+                        {puedeGestionar && tt.estado !== "baja" && (
+                          <button
+                            type="button"
+                            onClick={() => setTtEvaluacionId(tt.id)}
+                            className={`${claseBotonSecundario} whitespace-nowrap`}
+                          >
+                            Evaluar / Cierre
+                          </button>
+                        )}
                         {puedeGestionar && ESTADOS_BAJA_PERMITIDA.includes(tt.estado) && (
                           <button
                             type="button"
@@ -391,6 +402,10 @@ export default function VistaCatt({ actor }) {
             </tbody>
           </table>
         </div>
+      )}
+
+      {ttEvaluacionId && (
+        <PanelEvaluacionTT ttId={ttEvaluacionId} actor={actor} onActualizado={refrescar} />
       )}
 
       {puedeGestionar && (

@@ -19,6 +19,7 @@ import sesionesRouter from "./routes/sesiones.js";
 import calendarioRouter from "./routes/calendario.js";
 import { programarVencimiento } from "./lib/vencimiento-tt.js";
 import trabajosTerminalesRouter from "./routes/trabajos-terminales.js";
+import evaluacionTTRouter from "./routes/evaluacion-tt.js";
 
 const app = express();
 
@@ -51,6 +52,7 @@ app.use("/api/directores-externos", directoresExternosRouter);
 app.use("/api/sesiones", sesionesRouter);
 app.use("/api/calendario", calendarioRouter);
 app.use("/api/trabajos-terminales", trabajosTerminalesRouter);
+app.use("/api/evaluacion-tt", evaluacionTTRouter);
 
 // Punto único para registrar las rutas de cada pantalla.
 // Cada integrante agrega aquí SU router desde su rama feature/*:

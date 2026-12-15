@@ -1,4 +1,3 @@
-// Módulo 3: TT inscrito. Espejo de backend/src/lib/trabajos-terminales.js.
 export const ETAPAS_TT = [
   { valor: "TT-I", etiqueta: "TT-I" },
   { valor: "TT-II", etiqueta: "TT-II" },
@@ -7,7 +6,8 @@ export const ETAPAS_TT = [
 
 // Estados del TT. Módulo 3 mueve el TT entre inscrito, documentación entregada
 // y listo para presentar (y a baja o reprobado por incumplimiento); los demás
-// los usa el Módulo 4. Un estado desconocido se muestra tal cual, en neutro.
+// los usa el Módulo 4 (evaluación, actas, extraordinarios y cierre). Un estado
+// desconocido se muestra tal cual, en neutro.
 const ESTADOS_TT = {
   inscrito: { etiqueta: "Inscrito", variante: "info" },
   documentacion_entregada: { etiqueta: "Documentación entregada", variante: "alerta" },
@@ -90,11 +90,8 @@ export function opcionesPeriodo(periodoBase, periodosExistentes = []) {
   return [...opciones].sort();
 }
 
-// Tope de protocolos por alta por lote (el mismo de la API).
 export const MAX_LOTE = 50;
 
-// Opciones de periodo del alta por lote: las de cada protocolo pendiente (el
-// suyo y los dos siguientes) y los que ya tienen algún TT.
 export function periodosParaLote(aprobados, periodosUsados = []) {
   const todos = new Set(periodosUsados);
   for (const p of aprobados) for (const o of opcionesPeriodo(p.periodo)) todos.add(o);

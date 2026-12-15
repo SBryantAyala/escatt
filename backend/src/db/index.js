@@ -1150,6 +1150,76 @@ async function initDb() {
   console.log(
     `[db] PostgreSQL lista (${process.env.PGDATABASE || "escatt"}@${process.env.PGHOST || "localhost"}:${process.env.PGPORT || 5432})`,
   );
+
+  await pool.query(`
+  CREATE TABLE IF NOT EXISTS tt_evaluaciones (
+    id SERIAL PRIMARY KEY,
+    tt_id INTEGER NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+    tipo TEXT NOT NULL CHECK (tipo IN ('ordinaria', 'extraordinaria')),
+    fecha DATE NOT NULL,
+    hora TIME NOT NULL,
+    espacio TEXT NOT NULL,
+    moderador_id INTEGER NOT NULL REFERENCES usuarios(id),
+    quorum_confirmado BOOLEAN NOT NULL DEFAULT false,
+    iniciada_en TIMESTAMPTZ,
+    cerrada_en TIMESTAMPTZ,
+    programado_por INTEGER REFERENCES usuarios(id),
+    programado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+    publicado_en TIMESTAMPTZ,
+    solicitud_motivo TEXT,
+    UNIQUE (tt_id, tipo)
+  );
+
+  CREATE TABLE IF NOT EXISTS tt_evaluacion_asistencia (
+    id SERIAL PRIMARY KEY,
+    evaluacion_id INTEGER NOT NULL REFERENCES tt_evaluaciones(id) ON DELETE CASCADE,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+    rol_jurado TEXT NOT NULL CHECK (rol_jurado IN ('director', 'sinodal')),
+    presente BOOLEAN NOT NULL DEFAULT false,
+    registrado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (evaluacion_id, usuario_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS tt_sustituciones_sinodal (
+    id SERIAL PRIMARY KEY,
+    tt_id INTEGER NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+    sinodal_anterior_id INTEGER NOT NULL REFERENCES usuarios(id),
+    sinodal_nuevo_id INTEGER NOT NULL REFERENCES usuarios(id),
+    motivo TEXT NOT NULL,
+    sustituido_por INTEGER REFERENCES usuarios(id),
+    sustituido_en TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+
+  CREATE TABLE IF NOT EXISTS tt_resultados_integrante (
+    id SERIAL PRIMARY KEY,
+    tt_id INTEGER NOT NULL REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+    evaluacion_id INTEGER NOT NULL REFERENCES tt_evaluaciones(id) ON DELETE CASCADE,
+    alumno_id INTEGER NOT NULL REFERENCES usuarios(id),
+    seguimiento_nota NUMERIC(4,2),
+    asistencia_porcentaje NUMERIC(5,2),
+    por_consenso BOOLEAN NOT NULL DEFAULT true,
+    jurado_nota_directores NUMERIC(4,2),
+    jurado_nota_sinodales NUMERIC(4,2),
+    jurado_nota_final NUMERIC(4,2),
+    calificacion_semestral NUMERIC(4,2),
+    estado_resultado TEXT NOT NULL DEFAULT 'pendiente',
+    ingles_b2_validado BOOLEAN NOT NULL DEFAULT false,
+    plan_anterior_2009 BOOLEAN NOT NULL DEFAULT false,
+    elegible_titulacion_curr BOOLEAN,
+    registrado_por INTEGER REFERENCES usuarios(id),
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (evaluacion_id, alumno_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS tt_documentos_cierre (
+    tt_id INTEGER PRIMARY KEY REFERENCES trabajos_terminales(id) ON DELETE CASCADE,
+    fecha_limite DATE NOT NULL,
+    discos_entregados BOOLEAN NOT NULL DEFAULT false,
+    carta_responsiva_entregada BOOLEAN NOT NULL DEFAULT false,
+    validado_por INTEGER REFERENCES usuarios(id),
+    validado_en TIMESTAMPTZ
+  );
+`);
 }
 
 // Node (ESM) espera este top-level await antes de que otros módulos que
