@@ -188,8 +188,17 @@ try {
   check(true, "fecha compromiso anterior a hoy muestra aviso no bloqueante");
   await page.getByRole("button", { name: "Agregar acuerdo" }).click();
   await page.getByText("Revisar dictámenes pendientes de la Academia de IA.").waitFor();
+  // La etiqueta puede pintarse un instante después del texto: se espera a que
+  // aparezca en la tarjeta del acuerdo en lugar de contarla una sola vez.
+  const etiquetaVencido = page
+    .locator("li", { hasText: "Revisar dictámenes pendientes de la Academia de IA." })
+    .getByText("Vencido", { exact: true });
+  const marcadoVencido = await etiquetaVencido.waitFor({ timeout: 5000 }).then(
+    () => true,
+    () => false,
+  );
   check(
-    (await page.getByText("Vencido", { exact: true }).count()) === 1,
+    marcadoVencido && (await page.getByText("Vencido", { exact: true }).count()) === 1,
     "guarda el acuerdo con fecha pasada y lo marca como vencido",
   );
 
