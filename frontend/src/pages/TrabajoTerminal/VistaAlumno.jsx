@@ -8,10 +8,9 @@ import { claseBotonSecundario } from "../Protocolo/estilos";
 import EntregaDocumentos from "./EntregaDocumentos";
 import FichaTT from "./FichaTT";
 import SeguimientoEquipo from "./SeguimientoEquipo";
+import PanelEvaluacionTT from "./PanelEvaluacionTT";
 
-// «Mi TT» (HU-M3-02): el TT inscrito de mi equipo. La API solo devuelve los
-// TT de los protocolos donde soy integrante.
-export default function VistaAlumno() {
+export default function VistaAlumno({ actor }) {
   const [lista, setLista] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
 
@@ -35,7 +34,7 @@ export default function VistaAlumno() {
         </span>
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-slate-900">Mi Trabajo Terminal</h1>
-          <p className="mt-1 text-sm text-slate-600">Etapa, estado, equipo y directores de tu TT inscrito</p>
+          <p className="mt-1 text-sm text-slate-600">Etapa, estado, equipo, directores y evaluación de tu TT</p>
         </div>
       </div>
 
@@ -45,7 +44,11 @@ export default function VistaAlumno() {
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           <p className="min-w-0 flex-1">No se pudo cargar tu Trabajo Terminal. {errorCarga}</p>
-          <button type="button" onClick={cargar} className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}>
+          <button
+            type="button"
+            onClick={cargar}
+            className={`${claseBotonSecundario} border-red-200 bg-white text-red-700 hover:bg-red-100`}
+          >
             Reintentar
           </button>
         </div>
@@ -63,10 +66,13 @@ export default function VistaAlumno() {
         </div>
       )}
       {lista?.map((tt) => (
-        <FichaTT key={tt.id} tt={tt}>
-          <EntregaDocumentos tt={tt} onCambio={cargar} />
-          {ESTADOS_TT_ACTIVOS.includes(tt.estado) && <SeguimientoEquipo tt={tt} />}
-        </FichaTT>
+        <div key={tt.id} className="space-y-4">
+          <FichaTT tt={tt}>
+            <EntregaDocumentos tt={tt} onCambio={cargar} />
+            {ESTADOS_TT_ACTIVOS.includes(tt.estado) && <SeguimientoEquipo tt={tt} />}
+          </FichaTT>
+          {tt.estado !== "baja" && <PanelEvaluacionTT ttId={tt.id} actor={actor} onActualizado={cargar} />}
+        </div>
       ))}
     </div>
   );
